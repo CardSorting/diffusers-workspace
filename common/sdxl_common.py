@@ -53,8 +53,7 @@ def build_image(python_version="3.10", common_dir=None):
         )
         .run_commands("pip uninstall -y flash-attn", gpu="any")
         .run_commands("pip install basicsr realesrgan --no-build-isolation")
-        .add_local_python_source("sdxl_common")
-        .copy_local_dir(common_dir, "/root/common")
+        .add_local_dir(common_dir, remote_path="/root/common")
     )
 
 def log_resource_usage(tag: str = ""):

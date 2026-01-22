@@ -29,6 +29,26 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 
 ---
 
+## Model-Specific Optimizations
+
+The system now implements automatic parameter tuning and prompt processing for specific models to ensure high-quality results by default.
+
+### 1. Automated Defaults
+For specific models, the API will automatically adjust settings if you don't provide them:
+- **`hassaku-xl`**:
+    - **CFG**: `6.0` (Recommended)
+    - **Scheduler**: `Euler a`
+    - **Default Resolution**: `832x1216` (Optimal for SDXL)
+- **`wai-illustrious`**:
+    - **Hires-Fix**: Automatically enabled for improved detail.
+
+### 2. Intelligent Prompt Processing (`hassaku-xl` only)
+To prevent generation artifacts, the following transformations are applied to prompts for the Hassaku model:
+- **Tag Cleaning**: Automatically removes disruptive tags like `highres`, `masterpiece`, `best quality`, and franchise tags (e.g., `re:zero`).
+- **Safety Reinforcement**: Automatically adds `signature` to the negative prompt.
+
+---
+
 ## 1. Submit Generation Job
 **Endpoint:** `POST {BASE_URL}/generate`
 
