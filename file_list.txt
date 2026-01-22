@@ -1,0 +1,10 @@
+RealESRGAN_x4plus_anime_6B.pth
+waiIllustriousSDXL_v160.safetensors
+miaomiaoHarem_v19.safetensors
+scyraxPastelCore_v121.safetensors
+perfectrsbmixIllustrious_definitivelambda.safetensors
+graycolor_v17.safetensors
+aniDetox_sketchsmith.safetensors
+novaFurryXL_ilV140.safetensors
+swijtspot_no1.safetensors
+animij_v7.safetensors
