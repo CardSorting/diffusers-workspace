@@ -44,7 +44,11 @@ async def get_job_result(job_id: str):
     if not job_data: raise HTTPException(status_code=404)
     if job_data["status"] == "completed":
         try:
-            model_volume.reload()
+            # Try to reload, but don't fail if there are open files
+            try:
+                model_volume.reload()
+            except RuntimeError:
+                pass  # Continue without reload - file may already be visible
             with open(f"/vol/jobs/{job_id}.png", "rb") as f:
                 return Response(content=f.read(), media_type="image/png")
         except FileNotFoundError: return JSONResponse(content=job_data)

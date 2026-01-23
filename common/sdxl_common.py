@@ -52,6 +52,7 @@ def build_image(python_version="3.10", common_dir=None):
             "psutil"
         )
         .run_commands("pip uninstall -y flash-attn", gpu="any")
+        .run_commands("pip install basicsr realesrgan --no-build-isolation")
         .add_local_dir(common_dir, remote_path="/root/common")
     )
 
@@ -249,8 +250,8 @@ class SDXLEngine:
                 if enable_h100_optimizations:
                     print("[Optimization] Applying H100 optimizations...")
                     # H100 specific: disable slicing/tiling for throughput since we have memory
-                    self.pipe.disable_vae_slicing()
-                    self.pipe.disable_vae_tiling()
+                    self.pipe.vae.disable_slicing()
+                    self.pipe.vae.disable_tiling()
                     
                     # Compilation (Optional - often adds warmup overhead)
                     # print("[Optimization] Compiling models with torch.compile...")
@@ -258,8 +259,8 @@ class SDXLEngine:
                 else:
                     print("[Optimization] Applying A10G/Standard optimizations...")
                     # A10G specific: enable slicing/tiling for memory safety
-                    self.pipe.enable_vae_slicing()
-                    self.pipe.enable_vae_tiling()
+                    self.pipe.vae.enable_slicing()
+                    self.pipe.vae.enable_tiling()
                 
             except Exception as e:
                  print(f"[Optimization] Warning: Optimization failed: {e}")
