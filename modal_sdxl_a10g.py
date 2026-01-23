@@ -136,6 +136,9 @@ class Model:
 
         except Exception as e:
             print(f"[Worker] Job {job_id} failed: {e}")
+            import traceback
+            traceback.print_exc()
+            
             job_data = jobs.get(job_id)
             if job_data:
                 job_data["status"] = "failed"

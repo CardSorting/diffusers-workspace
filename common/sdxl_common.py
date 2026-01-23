@@ -52,7 +52,6 @@ def build_image(python_version="3.10", common_dir=None):
             "psutil"
         )
         .run_commands("pip uninstall -y flash-attn", gpu="any")
-        .run_commands("pip install basicsr realesrgan --no-build-isolation")
         .add_local_dir(common_dir, remote_path="/root/common")
     )
 
@@ -85,6 +84,9 @@ def patch_libraries():
     if not hasattr(torchvision.transforms, "functional_tensor"):
         torchvision.transforms.functional_tensor = F
     print("[Init] Library patches applied.")
+
+# Apply patches immediately on import
+patch_libraries()
 
 class SDXLEngine:
     def __init__(self, model_volume, semaphore_limit: int = 1):
@@ -281,8 +283,6 @@ class SDXLEngine:
     def generate(self, prompt: str, model_name: str = DEFAULT_MODEL, negative_prompt: str = "", steps: int = 30, cfg: float = 7.0, scheduler: str = "Euler a", width: int = None, height: int = None, migrate_callback=None) -> bytes:
         """Run inference core logic. migrate_callback is a function to spawn migration if needed."""
         from diffusers import EulerAncestralDiscreteScheduler, DPMSolverMultistepScheduler, StableDiffusionXLImg2ImgPipeline
-        from realesrgan import RealESRGANer
-        from basicsr.archs.rrdbnet_arch import RRDBNet
         import torch
         from . import nova_utils
         import time
@@ -378,6 +378,9 @@ class SDXLEngine:
                         if not os.path.exists(upscaler_path):
                              self._load_model_pipeline("upscaler", defer_gpu_move=True)
 
+                        from realesrgan import RealESRGANer
+                        from basicsr.archs.rrdbnet_arch import RRDBNet
+                        
                         rrdb_model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=6, num_grow_ch=32, scale=4)
                         upsampler = RealESRGANer(
                             scale=4, model_path=upscaler_path, model=rrdb_model, tile=0,
