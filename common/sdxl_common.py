@@ -23,9 +23,10 @@ MODELS = {
     "animij-v7": "animij_v7.safetensors",
     "swijtspot-no1": "swijtspot_no1.safetensors",
     "wai-illustrious": "waiIllustriousSDXL_v160.safetensors",
-    "hassaku-xl": "hassakuXLIllustrious_v34.safetensors",
     "rin-anime-blend": "rinAnimeBlendArblend_v30.safetensors",
-    "rin-anime-popcute": "rinAnimepopcute_v30.safetensors"
+    "rin-anime-popcute": "rinAnimepopcute_v30.safetensors",
+    "crystal-cuteness": "CrystalCuteness.safetensors",
+    "veretoon-v10": "veretoon_v10.safetensors"
 }
 
 DEFAULT_MODEL = "wai-illustrious"
@@ -39,7 +40,11 @@ def build_image(python_version="3.10", common_dir=None):
     
     return (
         modal.Image.from_registry("nvidia/cuda:12.4.0-devel-ubuntu22.04", add_python=python_version)
-        .env({"TORCH_CUDNN_V8_API_ENABLED": "1", "PYTHONPATH": "/root:/root/common"})
+        .env({
+            "TORCH_CUDNN_V8_API_ENABLED": "1", 
+            "PYTHONPATH": "/root:/root/common",
+            "REFRESH_TAG": "2026-01-22-v6"
+        })
         .apt_install("libgl1", "libglib2.0-0", "git")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
         .pip_install("torch==2.4.0", "torchvision==0.19.0", index_url="https://download.pytorch.org/whl/cu124")

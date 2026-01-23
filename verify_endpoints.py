@@ -2,8 +2,8 @@ import requests
 import sys
 
 URLS = {
-    "A10G": "https://mariecoderinc--sdxl-multi-model-a10g-model-fastapi-app.modal.run",
-    "H100": "https://mariecoderinc--sdxl-multi-model-h100-model-fastapi-app.modal.run"
+    "A10G": "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run",
+    "H100": "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run"
 }
 
 failed = False

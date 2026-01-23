@@ -3,6 +3,7 @@ import time
 import sys
 
 # Test A10G Endpoint by default
+# BASE_URL = "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run"
 BASE_URL = "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run"
 
 def test_flow():

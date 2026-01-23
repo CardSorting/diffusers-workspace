@@ -15,7 +15,9 @@ class InferenceParams(BaseModel):
         "swijtspot-no1", 
         "wai-illustrious",
         "rin-anime-blend",
-        "rin-anime-popcute"
+        "rin-anime-popcute",
+        "crystal-cuteness",
+        "veretoon-v10"
     ] = DEFAULT_MODEL
     negative_prompt: str = ""
     steps: int = Field(30, ge=1, le=100)

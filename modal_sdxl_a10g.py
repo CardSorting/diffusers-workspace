@@ -152,12 +152,12 @@ class Model:
                 except Exception: pass
     
     @modal.asgi_app()
-    def web_app(self):
+    def web(self):
         """Web App for A100 Async API."""
-        web = FastAPI(title="SDXL Multi-Model A10G")
+        web = FastAPI(title="SDXL Multi-Model A10G V2")
         
         @web.get("/health")
-        async def health(): return {"status": "healthy"}
+        async def health(): return {"status": "healthy", "version": "2.0.1"}
             
         @web.post("/generate", status_code=202)
         async def generate_job(input_data: models.JobInput):
@@ -190,6 +190,7 @@ class Model:
             
         return web
 
+# Version: 1.0.1
 @app.local_entrypoint()
 def sync():
     """Sync local models to Volume."""

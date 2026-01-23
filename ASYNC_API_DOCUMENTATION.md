@@ -6,7 +6,7 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 
 | Tier | Description | Base URL |
 |------|-------------|----------|
-| **A10G** | Standard, Cost-Effective | `https://mariecoderinc--sdxl-multi-model-a10g-model-web-app.modal.run` |
+| **A10G** | Standard, Cost-Effective | `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run` |
 | **H100** | High Performance, Low Latency | `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run` |
 
 ---
@@ -26,6 +26,8 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 
 | `rin-anime-blend` | `rinAnimeBlendArblend_v30.safetensors` |
 | `rin-anime-popcute` | `rinAnimepopcute_v30.safetensors` |
+| `crystal-cuteness` | `CrystalCuteness.safetensors` |
+| `veretoon-v10` | `veretoon_v10.safetensors` |
 
 ---
 
@@ -49,7 +51,7 @@ Spawns a background task on the GPU. Returns immediately with a `job_id`.
 ```json
 {
   "prompt": "1girl, solo, anime style, colorful",
-  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "ani-detox", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute"
+  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "ani-detox", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute", "crystal-cuteness", "veretoon-v10"
   "steps": 30,              // Default: 30
   "width": 1024,            // Default: 1024
   "height": 1024,           // Default: 1024
