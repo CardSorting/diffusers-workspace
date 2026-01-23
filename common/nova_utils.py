@@ -47,40 +47,6 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         else:
              config["negative_prompt"] = activation_negative
 
-    elif model_name == "hassaku-xl":
-        import re
-        
-        # Recommended: CFG 6 with Euler a
-        config["cfg"] = 6.0
-        config["scheduler"] = "Euler a"
-        config["steps"] = 30
-        
-        # Resolution: 832 x 1216 (most recommended)
-        config["width"] = 832
-        config["height"] = 1216
-        
-        # Prompt Cleaning: Remove "highres" and franchise tags (e.g., re:zero ...)
-        cleaned_prompt = user_prompt
-        # Remove highres tags
-        cleaned_prompt = re.sub(r'\b(highres|high resolution|absurdres|masterpiece|best quality|amazing quality)\b', '', cleaned_prompt, flags=re.IGNORECASE)
-        # Remove common franchise tags (heuristic: lowercase, no special chars except parens)
-        cleaned_prompt = re.sub(r'\b(re:zero kara hajimeru isekai seikatsu|re:zero)\b', '', cleaned_prompt, flags=re.IGNORECASE)
-        # Clean up excess commas and whitespace
-        cleaned_prompt = re.sub(r'^[\s,]+|[\s,]+$', '', cleaned_prompt)
-        cleaned_prompt = re.sub(r'\s*,\s*,+', ',', cleaned_prompt)
-        cleaned_prompt = re.sub(r'\s+', ' ', cleaned_prompt).strip()
-        
-        config["prompt"] = cleaned_prompt
-        
-        # Negative Prompt: Include "signature" as recommended
-        activation_negative = "signature"
-        if user_negative_prompt:
-            if "signature" not in user_negative_prompt.lower():
-                config["negative_prompt"] = f"{user_negative_prompt}, {activation_negative}"
-            else:
-                config["negative_prompt"] = user_negative_prompt
-        else:
-            config["negative_prompt"] = activation_negative
 
     return config
 

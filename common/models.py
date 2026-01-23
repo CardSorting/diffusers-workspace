@@ -14,7 +14,6 @@ class InferenceParams(BaseModel):
         "animij-v7", 
         "swijtspot-no1", 
         "wai-illustrious",
-        "hassaku-xl",
         "rin-anime-blend",
         "rin-anime-popcute"
     ] = DEFAULT_MODEL
