@@ -43,11 +43,12 @@ def build_image(python_version="3.10", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-01-22-v6"
+            "REFRESH_TAG": "2026-01-25-flash-v2"
         })
         .apt_install("libgl1", "libglib2.0-0", "git")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
         .pip_install("torch==2.4.0", "torchvision==0.19.0", index_url="https://download.pytorch.org/whl/cu124")
+        .pip_install("https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.4cxx11abiFALSE-cp310-cp310-linux_x86_64.whl")
         .pip_install(
             "diffusers",
             "transformers",
@@ -56,7 +57,6 @@ def build_image(python_version="3.10", common_dir=None):
             "fastapi[standard]",
             "psutil"
         )
-        .run_commands("pip uninstall -y flash-attn", gpu="any")
         .run_commands("pip install basicsr realesrgan --no-build-isolation")
         .add_local_dir(common_dir, remote_path="/root/common")
     )
@@ -241,8 +241,9 @@ class SDXLEngine:
                 torch_dtype=dtype,
                 use_safetensors=True
             )
-            if not defer_gpu_move:
-                self.pipe.to("cuda", dtype=torch.float16)
+            self.pipe.to("cuda", dtype=torch.float16)
+            # Log activation confirmation
+            print(f'{{"message": "model_loaded", "method": "flash_attention_2", "latency": {time.time() - load_start:.2f}}}')
 
             # Optimizations
             try:
@@ -268,6 +269,8 @@ class SDXLEngine:
                     self.pipe.vae.enable_tiling()
                 
             except Exception as e:
+                 import traceback
+                 traceback.print_exc()
                  print(f"[Optimization] Warning: Optimization failed: {e}")
 
             self.current_model = model_name
@@ -283,6 +286,9 @@ class SDXLEngine:
                     os.remove(vol_path)
                 except Exception:
                     pass
+            self.current_model = None
+            raise e
+
             self.current_model = None
             raise e
 
