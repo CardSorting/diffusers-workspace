@@ -28,7 +28,7 @@ def test_heuristic_pixel_art():
     assert "smooth, gradients" in config["negative_prompt"] # Pixel art negatives matches
     assert "(photographic:1.4)" in config["negative_prompt"]
     assert "lowres" not in config["negative_prompt"] # 'pixel' conflict removes 'lowres'
-    assert "(jpeg artifacts:1.3)" in config["negative_prompt"] # We still want to avoid jpeg artifacts
+    assert "jpeg artifacts" in config["negative_prompt"] # We still want to avoid jpeg artifacts
     print("Test Passed: Pixel art heuristics correct.")
 
 def test_heuristic_sketch():
@@ -79,7 +79,7 @@ def test_text_conflict_resolution():
     config = nova_utils.get_model_config(model_name, user_prompt, "")
     assert "text" not in config["negative_prompt"] # Should be removed
     assert "watermark" not in config["negative_prompt"] # Sign/Text removes these
-    assert "error" in config["negative_prompt"] # Should still remain
+    assert "error" not in config["negative_prompt"] # Should be removed in Phase 5 to allow text generation
     print("Test Passed: Text conflict resolution correct.")
 
 def test_turbo_booster():
@@ -137,6 +137,33 @@ def test_scenery_mode():
     assert "face" in config["negative_prompt"]
     print("Test Passed: Scenery Mode Safeguards correct.")
 
+def test_lofi_bypass():
+    model_name = "generic"
+    user_prompt = "vhs glitch style aesthetic, analog horror"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "jpeg artifacts" not in config["negative_prompt"] # Should be bypassed
+    assert "noise" not in config["negative_prompt"]
+    assert "censored" not in config["negative_prompt"] # Verified removal of censorship terms
+    print("Test Passed: Lo-Fi/Glitch aesthetics bypass correct.")
+
+def test_clean_artifacts():
+    model_name = "generic"
+    user_prompt = "a beautiful portrait"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "jpeg artifacts" in config["negative_prompt"] # Default artifact negatives applied
+    assert "pixelated" in config["negative_prompt"]
+    print("Test Passed: Clean artifact negatives applied.")
+
+def test_new_text_logic():
+    model_name = "generic"
+    user_prompt = "a logo design"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "watermark" not in config["negative_prompt"] # Logo request removes text negatives
+    print("Test Passed: Text/Logo safety correct.")
+
 if __name__ == "__main__":
     test_conflict_resolution()
     test_heuristic_pixel_art()
@@ -151,3 +178,6 @@ if __name__ == "__main__":
     test_medium_detection()
     test_mood_detection()
     test_scenery_mode()
+    test_lofi_bypass()
+    test_clean_artifacts()
+    test_new_text_logic()

@@ -2,11 +2,16 @@ import re
 
 # --- Constants & Payloads ---
 
+# Phase 5: Refined Universal (No Censorship)
 UNIVERSAL_QUALITY_NEGATIVE = (
     "(bad quality:1.4), (worst quality:1.4), (low quality:1.3), lowres, "
-    "watermark, signature, username, text, error, (jpeg artifacts:1.3), "
-    "blurry, out of focus, cropped, cut off, censorship, censored"
+    "blurry, out of focus, cropped, cut off"
 )
+
+# Separated Payloads for Precision Control
+ARTIFACT_NEGATIVES = "jpeg artifacts, compression artifacts, dithering, pixelated, noise, grain"
+TEXT_NEGATIVES = "watermark, signature, username, text, error, logo, words, letters"
+CHROMATIC_NEGATIVES = "chromatic aberration, color fringing"
 
 GENERAL_COHERENCE_NEGATIVE = "(deformed:1.4), (mutated:1.4), disfigured, (glitch:1.2), (mangled:1.2)"
 
@@ -156,6 +161,11 @@ def detect_heuristics(prompt: str) -> dict:
             "cute" if has_any(["cute", "kawaii", "chibi", "adorable"]) else
             "neutral"
         ),
+        "aesthetics": (
+            "lofi" if has_any(["lofi", "lo-fi", "vhs", "glitch", "analog", "noise", "grain"]) else
+            "clean"
+        ),
+        "has_text": has_any(["text", "sign", "logo", "words", "letters", "font"]),
         "is_scenery_mode": has_any(["no humans", "scenery", "landscape", "environment"]) and not is_character,
         "is_short": len(p.split(",")) < 3 and len(p.split(" ")) < 7
     }
@@ -193,7 +203,19 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     elif h["subject"] == "architecture":
         neg_parts.append("(deformed architecture:1.2), (warped walls:1.2), (bending buildings:1.2)")
 
-    # 3. Style Specifics
+    # 3. Phase 5: Artifact Precision & Text Safety
+    # Only add artifact negatives if user didn't ask for lofi/glitch aesthetics
+    if h["aesthetics"] == "clean":
+        neg_parts.append(ARTIFACT_NEGATIVES)
+        # Only add chromatic aberration negatives if not specific styles that use it
+        if h["style"] not in ["photo", "sketch"] and h["lighting"] not in ["neon", "cinematic"]:
+            neg_parts.append(CHROMATIC_NEGATIVES)
+            
+    # Only add text negatives if user didn't ask for text
+    if not h["has_text"]:
+        neg_parts.append(TEXT_NEGATIVES)
+
+    # 4. Style Specifics
     if h["style"] == "anime" or "illustrious" in model_name:
         neg_parts.append(ANIME_NEGATIVES)
     elif h["style"] == "photo":
@@ -205,7 +227,7 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     elif h["style"] == "oil":
         neg_parts.append(OIL_PAINTING_NEGATIVES)
 
-    # 4. Deep Heuristics (Lighting, Comp, Era, Color, Medium, Mood)
+    # 5. Deep Heuristics (Lighting, Comp, Era, Color, Medium, Mood)
     if h["lighting"] == "dark": neg_parts.append(DARK_NEGATIVES)
     elif h["lighting"] == "neon": neg_parts.append(NEON_NEGATIVES)
     elif h["lighting"] == "cinematic": neg_parts.append(CINEMATIC_NEGATIVES)
@@ -225,7 +247,7 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     if h["mood"] == "horror": neg_parts.append(HORROR_NEGATIVES)
     elif h["mood"] == "cute": neg_parts.append(CUTE_NEGATIVES)
 
-    # 5. Assemble and Resolve Conflicts
+    # 6. Assemble and Resolve Conflicts
     raw_negative = ", ".join([p for p in neg_parts if p])
     resolved_negative = resolve_prompt_conflicts(effective_prompt, raw_negative)
     final_negative = normalize_prompt(resolved_negative)
@@ -239,7 +261,7 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         "hires_fix": False
     }
 
-    # 6. Model Overrides
+    # 7. Model Overrides
     if model_name == "nova-furry-xl":
         config["prompt"] = normalize_prompt(f"masterpiece, best quality, furry, anthro, {effective_prompt}")
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, human, bad ai-generated")
@@ -249,4 +271,3 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, worst detail, sketch")
 
     return config
-
