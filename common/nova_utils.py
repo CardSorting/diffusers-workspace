@@ -26,6 +26,29 @@ PIXEL_ART_NEGATIVES = "smooth, gradients, (photographic:1.4), realistic, high de
 SKETCH_NEGATIVES = "color, (photorealistic:1.4), smooth, finished, polished"
 OIL_PAINTING_NEGATIVES = "digital, clean lines, (photograph:1.4), 3d render"
 
+# Composition Payloads
+PORTRAIT_NEGATIVES = "landscape, (wide shot:1.2), panoramic, distant, multiple subjects"
+LANDSCAPE_NEGATIVES = "portrait, (close up:1.2), macro, face, 1girl, 1boy"
+
+# Lighting Payloads
+DARK_NEGATIVES = "(bright:1.2), sunny, overexposed, day, daylight"
+NEON_NEGATIVES = "dull, bland, natural lighting, sunlight"
+CINEMATIC_NEGATIVES = "flat lighting, plain, boring, (soft lighting:1.2)"
+
+# Phase 3 Payloads
+TURBO_BOOSTER = "highly detailed, sharp focus, 8k, cinematic, masterpiece"
+VINTAGE_NEGATIVES = "modern, futuristic, digital, 3d render, contemporary"
+MODERN_NEGATIVES = "vintage, rustic, antique, wooden, old, retro"
+MONOCHROME_NEGATIVES = "color, vibrant, saturation, colorful, chromatic"
+VIBRANT_NEGATIVES = "monochrome, bw, dull, washed out, pale, grayscale"
+
+# Phase 4 Payloads
+_3D_NEGATIVES = "drawing, sketch, flat, 2d, anime, cartoon, illustration, painting"
+ORIGAMI_NEGATIVES = "photorealistic, painting, drawing, sketch, 3d render"
+HORROR_NEGATIVES = "cheerful, cute, bright, happy, smile, vibrant, colorful"
+CUTE_NEGATIVES = "horror, scary, blood, dark, gloomy, monster, creepy"
+SCENERY_NEGATIVES = "1girl, 1boy, person, human, face, body, character, crowd"
+
 # --- Utility Functions ---
 
 def normalize_prompt(prompt: str) -> str:
@@ -51,12 +74,16 @@ def resolve_prompt_conflicts(positive: str, negative: str) -> str:
     
     # Common contradictory pairs
     conflicts = {
-        "blurry": ["blurry", "out of focus", "blur"],
+        "blurry": ["blurry", "out of focus", "blur", "dof"],
         "sketch": ["sketch", "drawing", "unfinished"],
         "abstract": ["abstract", "glitch", "deformed"],
-        "grainy": ["jpeg artifacts", "noise", "grainy"],
+        "grainy": ["jpeg artifacts", "noise", "grainy", "grain"],
+        "raw": ["jpeg artifacts", "noise", "grainy", "grain", "bad quality"], # Raw often implies intended noise
         "monochrome": ["monochrome", "grayscale", "black and white"],
-        "pixel": ["pixel", "lowres", "pixel art"]
+        "pixel": ["pixel", "lowres", "pixel art"],
+        "text": ["text", "signature", "username", "watermark", "font"],
+        "sign": ["text", "signature", "watermark"],
+        "logo": ["text", "watermark"]
     }
     
     for tag in neg_tags:
@@ -81,6 +108,9 @@ def detect_heuristics(prompt: str) -> dict:
     def has_any(keywords):
         return any(re.search(rf"\b{k}\b", p) for k in keywords)
 
+    # Subject detection for scenery logic
+    is_character = has_any(["girl", "boy", "man", "woman", "person", "human", "character", "solo", "1girl", "1boy"])
+
     return {
         "style": (
             "anime" if has_any(["anime", "manga", "illustrious", "cel shaded", "2d"]) else
@@ -91,7 +121,7 @@ def detect_heuristics(prompt: str) -> dict:
             "unknown"
         ),
         "subject": (
-            "character" if has_any(["girl", "boy", "man", "woman", "person", "human", "character", "solo", "1girl", "1boy"]) else
+            "character" if is_character else
             "architecture" if has_any(["building", "city", "house", "interior", "room", "street"]) else
             "landscape"
         ),
@@ -100,7 +130,34 @@ def detect_heuristics(prompt: str) -> dict:
             "dark" if has_any(["dark", "low light", "night", "shadowy"]) else
             "cinematic" if has_any(["cinematic", "dynamic lighting", "volumetric"]) else
             "normal"
-        )
+        ),
+        "composition": (
+            "portrait" if has_any(["portrait", "close up", "face", "headshot"]) else
+            "wide" if has_any(["wide shot", "landscape", "panoramic", "distant"]) else
+            "normal"
+        ),
+        "era": (
+            "vintage" if has_any(["vintage", "retro", "19th century", "1950s", "antique", "old"]) else
+            "modern" if has_any(["modern", "futuristic", "cyberpunk", "spaceship", "sci-fi"]) else
+            "neutral"
+        ),
+        "color": (
+            "monochrome" if has_any(["monochrome", "grayscale", "black and white", "sketch", "lineart"]) else
+            "vibrant" if has_any(["vibrant", "colorful", "neon", "saturated"]) else
+            "neutral"
+        ),
+        "medium": (
+            "3d" if has_any(["blender", "unreal engine", "3d render", "cgi"]) else
+            "origami" if has_any(["origami", "papercut", "clay", "plasticine"]) else
+            "normal"
+        ),
+        "mood": (
+            "horror" if has_any(["horror", "creepy", "dark", "scary", "ghost"]) else
+            "cute" if has_any(["cute", "kawaii", "chibi", "adorable"]) else
+            "neutral"
+        ),
+        "is_scenery_mode": has_any(["no humans", "scenery", "landscape", "environment"]) and not is_character,
+        "is_short": len(p.split(",")) < 3 and len(p.split(" ")) < 7
     }
 
 def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: str) -> dict:
@@ -112,6 +169,12 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     
     h = detect_heuristics(norm_prompt)
     
+    # 0. Smart Enhancers (Pre-Inject)
+    # Automatically boost valid, but short/weak prompts
+    effective_prompt = norm_prompt
+    if h["is_short"] and "quality" not in norm_prompt and "masterpiece" not in norm_prompt:
+        effective_prompt = f"{norm_prompt}, {TURBO_BOOSTER}"
+
     # 1. Base Strategy
     neg_parts = []
     if norm_user_neg and len(norm_user_neg) >= 3:
@@ -123,7 +186,9 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     if not norm_user_neg:
         neg_parts.append(GENERAL_COHERENCE_NEGATIVE)
     
-    if h["subject"] == "character":
+    if h["is_scenery_mode"]:
+        neg_parts.append(SCENERY_NEGATIVES)
+    elif h["subject"] == "character":
         neg_parts.append(ANATOMY_NEGATIVE)
     elif h["subject"] == "architecture":
         neg_parts.append("(deformed architecture:1.2), (warped walls:1.2), (bending buildings:1.2)")
@@ -140,13 +205,33 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
     elif h["style"] == "oil":
         neg_parts.append(OIL_PAINTING_NEGATIVES)
 
-    # 4. Assemble and Resolve Conflicts
+    # 4. Deep Heuristics (Lighting, Comp, Era, Color, Medium, Mood)
+    if h["lighting"] == "dark": neg_parts.append(DARK_NEGATIVES)
+    elif h["lighting"] == "neon": neg_parts.append(NEON_NEGATIVES)
+    elif h["lighting"] == "cinematic": neg_parts.append(CINEMATIC_NEGATIVES)
+        
+    if h["composition"] == "portrait": neg_parts.append(PORTRAIT_NEGATIVES)
+    elif h["composition"] == "wide": neg_parts.append(LANDSCAPE_NEGATIVES)
+    
+    if h["era"] == "vintage": neg_parts.append(VINTAGE_NEGATIVES)
+    elif h["era"] == "modern": neg_parts.append(MODERN_NEGATIVES)
+    
+    if h["color"] == "monochrome": neg_parts.append(MONOCHROME_NEGATIVES)
+    elif h["color"] == "vibrant": neg_parts.append(VIBRANT_NEGATIVES)
+    
+    if h["medium"] == "3d": neg_parts.append(_3D_NEGATIVES)
+    elif h["medium"] == "origami": neg_parts.append(ORIGAMI_NEGATIVES)
+    
+    if h["mood"] == "horror": neg_parts.append(HORROR_NEGATIVES)
+    elif h["mood"] == "cute": neg_parts.append(CUTE_NEGATIVES)
+
+    # 5. Assemble and Resolve Conflicts
     raw_negative = ", ".join([p for p in neg_parts if p])
-    resolved_negative = resolve_prompt_conflicts(norm_prompt, raw_negative)
+    resolved_negative = resolve_prompt_conflicts(effective_prompt, raw_negative)
     final_negative = normalize_prompt(resolved_negative)
 
     config = {
-        "prompt": norm_prompt,
+        "prompt": normalize_prompt(effective_prompt),
         "negative_prompt": final_negative,
         "steps": 30,
         "cfg": 7.0,
@@ -154,13 +239,13 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         "hires_fix": False
     }
 
-    # 5. Model Overrides
+    # 6. Model Overrides
     if model_name == "nova-furry-xl":
-        config["prompt"] = normalize_prompt(f"masterpiece, best quality, furry, anthro, {norm_prompt}")
+        config["prompt"] = normalize_prompt(f"masterpiece, best quality, furry, anthro, {effective_prompt}")
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, human, bad ai-generated")
     elif model_name == "wai-illustrious":
         config["hires_fix"] = True
-        config["prompt"] = normalize_prompt(f"{norm_prompt}, masterpiece, best quality")
+        config["prompt"] = normalize_prompt(f"{effective_prompt}, masterpiece, best quality")
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, worst detail, sketch")
 
     return config

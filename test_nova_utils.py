@@ -29,7 +29,6 @@ def test_heuristic_pixel_art():
     assert "(photographic:1.4)" in config["negative_prompt"]
     assert "lowres" not in config["negative_prompt"] # 'pixel' conflict removes 'lowres'
     assert "(jpeg artifacts:1.3)" in config["negative_prompt"] # We still want to avoid jpeg artifacts
-    
     print("Test Passed: Pixel art heuristics correct.")
 
 def test_heuristic_sketch():
@@ -55,8 +54,100 @@ def test_wai_illustrious_overrides():
     assert "(photorealistic:1.4)" in config["negative_prompt"]
     print("Test Passed: Wai-Illustrious overrides correct.")
 
+def test_lighting_detection():
+    model_name = "generic"
+    user_prompt = "a cyberpunk street with neon lights"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "dull" in config["negative_prompt"] # Neon negatives
+    assert "natural lighting" in config["negative_prompt"]
+    print("Test Passed: Lighting heuristics correct.")
+
+def test_composition_detection():
+    model_name = "generic"
+    user_prompt = "close up portrait of a man"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "landscape" in config["negative_prompt"] # Portrait negatives
+    assert "wide shot" in config["negative_prompt"]
+    print("Test Passed: Composition heuristics correct.")
+
+def test_text_conflict_resolution():
+    model_name = "generic"
+    user_prompt = "a neon sign with text saying hello"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "text" not in config["negative_prompt"] # Should be removed
+    assert "watermark" not in config["negative_prompt"] # Sign/Text removes these
+    assert "error" in config["negative_prompt"] # Should still remain
+    print("Test Passed: Text conflict resolution correct.")
+
+def test_turbo_booster():
+    model_name = "generic"
+    user_prompt = "a cat" # Very short prompt
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "turbo booster" not in config["prompt"] # Shouldn't contain the name variable
+    assert "8k" in config["prompt"] # Should be injected
+    assert "cinematic" in config["prompt"]
+    print("Test Passed: Smart Enhancer (Turbo Booster) injected.")
+
+def test_era_detection():
+    model_name = "generic"
+    user_prompt = "a 1950s diner"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "digital" in config["negative_prompt"] # Vintage negatives
+    assert "futuristic" in config["negative_prompt"]
+    print("Test Passed: Era (Vintage) heuristics correct.")
+
+def test_color_detection():
+    model_name = "generic"
+    user_prompt = "grayscale sketch"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "colorful" in config["negative_prompt"] # Monochrome negatives
+    assert "vibrant" in config["negative_prompt"]
+    print("Test Passed: Color (Monochrome) heuristics correct.")
+
+def test_medium_detection():
+    model_name = "generic"
+    user_prompt = "3d render of a robot"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "drawing" in config["negative_prompt"] # 3D Negatives
+    assert "anime" in config["negative_prompt"]
+    print("Test Passed: Medium (3D) heuristics correct.")
+
+def test_mood_detection():
+    model_name = "generic"
+    user_prompt = "a cute fluffy bunny"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "horror" in config["negative_prompt"] # Cute Negatives
+    assert "blood" in config["negative_prompt"]
+    print("Test Passed: Mood (Cute) heuristics correct.")
+
+def test_scenery_mode():
+    model_name = "generic"
+    user_prompt = "beautiful landscape, mountains, no humans"
+    
+    config = nova_utils.get_model_config(model_name, user_prompt, "")
+    assert "1girl" in config["negative_prompt"] # Scenery Negatives from Safeguard
+    assert "face" in config["negative_prompt"]
+    print("Test Passed: Scenery Mode Safeguards correct.")
+
 if __name__ == "__main__":
     test_conflict_resolution()
     test_heuristic_pixel_art()
     test_heuristic_sketch()
     test_wai_illustrious_overrides()
+    test_lighting_detection()
+    test_composition_detection()
+    test_text_conflict_resolution()
+    test_turbo_booster()
+    test_era_detection()
+    test_color_detection()
+    test_medium_detection()
+    test_mood_detection()
+    test_scenery_mode()
