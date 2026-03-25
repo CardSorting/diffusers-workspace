@@ -26,7 +26,9 @@ MODELS = {
     "rin-anime-blend": "rinAnimeBlendArblend_v30.safetensors",
     "rin-anime-popcute": "rinAnimepopcute_v30.safetensors",
     "crystal-cuteness": "CrystalCuteness.safetensors",
-    "veretoon-v10": "veretoon_v10.safetensors"
+    "veretoon-v10": "veretoon_v10.safetensors",
+    "chenkin-noob-xl": "ChenkinNoob-XL-v0.2-Rectified-Flow.safetensors",
+    "nova-3d-cg-xl": "nova3DCGXL_ilV80.safetensors"
 }
 
 DEFAULT_MODEL = "wai-illustrious"
@@ -43,7 +45,7 @@ def build_image(python_version="3.10", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-01-25-flash-v2"
+            "REFRESH_TAG": "2026-02-06-nova"
         })
         .apt_install("libgl1", "libglib2.0-0", "git")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
@@ -89,6 +91,21 @@ def patch_libraries():
     sys.modules["torchvision.transforms.functional_tensor"] = F
     if not hasattr(torchvision.transforms, "functional_tensor"):
         torchvision.transforms.functional_tensor = F
+    
+    # FlowMatchEuler compatibility for SDXL pipelines
+    try:
+        import torch
+        from diffusers import FlowMatchEulerDiscreteScheduler
+        print("[Init] Patching FlowMatchEulerDiscreteScheduler for SDXL compatibility...")
+        if not hasattr(FlowMatchEulerDiscreteScheduler, "init_noise_sigma"):
+            setattr(FlowMatchEulerDiscreteScheduler, "init_noise_sigma", property(lambda self: 1.0))
+        if not hasattr(FlowMatchEulerDiscreteScheduler, "scale_model_input"):
+            def scale_model_input(self, sample, timestep):
+                return sample
+            setattr(FlowMatchEulerDiscreteScheduler, "scale_model_input", scale_model_input)
+    except ImportError:
+        print("[Init] FlowMatchEulerDiscreteScheduler not found, skipping patch.")
+
     print("[Init] Library patches applied.")
 
 # Apply patches immediately on import
@@ -356,9 +373,13 @@ class SDXLEngine:
                 self.pipe.scheduler = EulerAncestralDiscreteScheduler.from_config(self.pipe.scheduler.config)
             elif proc_scheduler == "DPM++ 2M Karras":
                 self.pipe.scheduler = DPMSolverMultistepScheduler.from_config(self.pipe.scheduler.config, use_karras_sigmas=True)
-            elif proc_scheduler == "DPM++ SDE Karras":
-                from diffusers import DPMSolverSinglestepScheduler
-                self.pipe.scheduler = DPMSolverSinglestepScheduler.from_config(self.pipe.scheduler.config, use_karras_sigmas=True)
+            elif proc_scheduler == "FlowMatchEuler":
+                from diffusers import FlowMatchEulerDiscreteScheduler
+                # Shift 3.0 is recommended for this model
+                self.pipe.scheduler = FlowMatchEulerDiscreteScheduler.from_config(self.pipe.scheduler.config, shift=3.0)
+                
+            timings["model_mgmt"] = time.time() - mgmt_start
+
             timings["model_mgmt"] = time.time() - mgmt_start
 
             with torch.inference_mode():

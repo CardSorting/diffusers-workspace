@@ -17,12 +17,14 @@ class InferenceParams(BaseModel):
         "rin-anime-blend",
         "rin-anime-popcute",
         "crystal-cuteness",
-        "veretoon-v10"
+        "veretoon-v10",
+        "chenkin-noob-xl",
+        "nova-3d-cg-xl"
     ] = DEFAULT_MODEL
     negative_prompt: str = ""
     steps: int = Field(30, ge=1, le=100)
     cfg: float = Field(7.0, ge=1.0, le=20.0)
-    scheduler: Literal["Euler a", "DPM++ 2M Karras"] = "Euler a"
+    scheduler: Literal["Euler a", "DPM++ 2M Karras", "FlowMatchEuler"] = "Euler a"
     width: Optional[int] = Field(None, ge=512, le=2048)
     height: Optional[int] = Field(None, ge=512, le=2048)
 

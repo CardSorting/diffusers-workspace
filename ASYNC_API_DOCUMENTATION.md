@@ -28,6 +28,8 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 | `rin-anime-popcute` | `rinAnimepopcute_v30.safetensors` |
 | `crystal-cuteness` | `CrystalCuteness.safetensors` |
 | `veretoon-v10` | `veretoon_v10.safetensors` |
+| `chenkin-noob-xl` | `ChenkinNoob-XL-v0.2-Rectified-Flow.safetensors` |
+| `nova-3d-cg-xl` | `nova3DCGXL_ilV80.safetensors` |
 
 ---
 
@@ -39,6 +41,14 @@ The system now implements automatic parameter tuning and prompt processing for s
 For specific models, the API will automatically adjust settings if you don't provide them:
 - **`wai-illustrious`**:
     - **Hires-Fix**: Automatically enabled for improved detail.
+- **`chenkin-noob-xl`**:
+    - **Scheduler**: Optimized for `FlowMatchEuler`.
+    - **CFG**: Tuned to `4.0`.
+    - **Steps**: Defaults to `25`.
+    - **Hires-Fix**: Optimized to `False` (RF architecture provides sufficient detail).
+- **`nova-3d-cg-xl`**:
+    - **Hires-Fix**: Automatically enabled for premium 3D/CGI detail.
+    - **Prompt Enhancers**: Automatically adds 3D/CGI quality tags.
 
 ---
 
@@ -51,7 +61,7 @@ Spawns a background task on the GPU. Returns immediately with a `job_id`.
 ```json
 {
   "prompt": "1girl, solo, anime style, colorful",
-  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "ani-detox", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute", "crystal-cuteness", "veretoon-v10"
+  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "ani-detox", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute", "crystal-cuteness", "veretoon-v10", "chenkin-noob-xl", "nova-3d-cg-xl"
   "steps": 30,              // Default: 30
   "width": 1024,            // Default: 1024
   "height": 1024,           // Default: 1024

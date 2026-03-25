@@ -10,8 +10,6 @@ from fastapi.responses import HTMLResponse
 from common import sdxl_common, models
 
 # Configuration and Image Build
-# We use the common build_image but override the PYTHONPATH if needed, 
-# although the common build_image already sets it up.
 image = sdxl_common.build_image()
 
 app = modal.App("sdxl-multi-model-a10g")
@@ -46,13 +44,13 @@ def migrate_model_file(filename: str):
                 return
         except Exception:
             pass
-
+    
     try:
         with open(lock_file, "w") as f:
             f.write(str(time.time()))
     except Exception:
         return
-
+    
     try:
         if not os.path.exists(src): return
         if os.path.exists(dst): return
@@ -133,7 +131,7 @@ class Model:
                 import requests
                 try: requests.post(webhook_url, json={"job_id": job_id, "status": "completed"}, timeout=5)
                 except Exception: pass
-
+        
         except Exception as e:
             print(f"[Worker] Job {job_id} failed: {e}")
             import traceback
@@ -157,7 +155,7 @@ class Model:
         web = FastAPI(title="SDXL Multi-Model A10G V2")
         
         @web.get("/health")
-        async def health(): return {"status": "healthy", "version": "2.0.1"}
+        async def health(): return {"status": "healthy", "version": "2.0.2"}
             
         @web.post("/generate", status_code=202)
         async def generate_job(input_data: models.JobInput):
@@ -190,7 +188,7 @@ class Model:
             
         return web
 
-# Version: 1.0.1
+# Version: 1.0.3
 @app.local_entrypoint()
 def sync():
     """Sync local models to Volume."""

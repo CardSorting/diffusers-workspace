@@ -269,5 +269,18 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         config["hires_fix"] = True
         config["prompt"] = normalize_prompt(f"{effective_prompt}, masterpiece, best quality")
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, worst detail, sketch")
+    elif model_name == "chenkin-noob-xl":
+        config["hires_fix"] = False
+        config["cfg"] = 4.0
+        config["steps"] = 25
+        config["scheduler"] = "FlowMatchEuler"
+        config["prompt"] = normalize_prompt(f"{effective_prompt}, masterpiece, best quality, aesthetic")
+        config["negative_prompt"] = normalize_prompt(f"{final_negative}, worst quality, normal quality, bad anatomy, low resolution")
+    elif model_name == "nova-3d-cg-xl":
+        config["hires_fix"] = True
+        config["cfg"] = 7.0
+        config["steps"] = 30
+        config["prompt"] = normalize_prompt(f"{effective_prompt}, 3d render, cgi, detailed, masterpiece")
+        config["negative_prompt"] = normalize_prompt(f"{final_negative}, 2d, sketch, drawing, low quality")
 
     return config
