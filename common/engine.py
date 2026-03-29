@@ -28,9 +28,9 @@ def build_image(python_version="3.12", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v1",
+            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v2-coldstart-opt",
             "TORCHINDUCTOR_FX_GRAPH_CACHE": "1",
-            "TORCHINDUCTOR_CACHE_DIR": "/root/.torch/inductor_cache",
+            "TORCHINDUCTOR_CACHE_DIR": "/mnt/nfs/inductor_cache",
             "HF_HUB_ENABLE_HF_TRANSFER": "1"
         })
         .apt_install("libgl1", "libglib2.0-0", "git", "ffmpeg")

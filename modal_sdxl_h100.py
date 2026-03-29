@@ -90,6 +90,7 @@ class OmniInferenceH100:
         
         # Expanded Warmup Cycle: Pre-compile common aspect ratios
         log.info("[H100] Starting Expanded Warmup Cycle...")
+        total_start = time.time()
         warmup_configs = [
             (1024, 1024), # 1:1
             (1344, 768),  # 16:9
@@ -98,10 +99,12 @@ class OmniInferenceH100:
         for w, h in warmup_configs:
             try:
                 log.info(f"[H100] Warming up {w}x{h}...")
+                w_start = time.time()
                 self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
+                log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
             except Exception as e:
                 log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
-        log.info("[H100] Warmup Cycle Complete.")
+        log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput):

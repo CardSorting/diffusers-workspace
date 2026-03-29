@@ -47,7 +47,7 @@ def run_test():
         try:
             # Note: We're calling the method via .remote()
             # This triggers the @modal.enter() logic and uses the warmed up Inductor kernels
-            print("    Requesting generation...")
+            print("    Requesting generation (with 900s timeout for warmup)...")
             image_bytes = h100_instance.process_job.remote(
                 job_id=job_id,
                 input_data=models.JobInput(
@@ -56,7 +56,8 @@ def run_test():
                     steps=8,
                     width=width,
                     height=height
-                )
+                ),
+                timeout=900
             )
             
             # Since we modified modal_sdxl_h100.py to return bytes, we can save directly
