@@ -37,15 +37,15 @@ def build_image(python_version="3.12", common_dir=None):
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
         .pip_install(
             "torch==2.11.0", 
-            "torchvision==0.23.0", 
-            "transformers==4.55.0", 
+            "torchvision==0.26.0", 
+            "transformers==5.4.0", 
             "diffusers[torch,audio,vision]==0.37.1", 
-            "accelerate==1.5.0", 
+            "accelerate==1.13.0", 
             "safetensors",
             "fastapi[standard]",
             "psutil",
             "opencv-python",
-            "torchao==1.2.0",
+            "torchao==0.16.0",
             "peft",
             "bitsandbytes",
             "huggingface_hub[hf_transfer]"
