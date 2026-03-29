@@ -28,7 +28,7 @@ def build_image(python_version="3.12", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-03-29-omni"
+            "REFRESH_TAG": "2026-03-31-omni-p9"
         })
         .apt_install("libgl1", "libglib2.0-0", "git", "ffmpeg")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
@@ -220,22 +220,22 @@ class OmniEngine:
             log.info(f"[Inference] Executing | Arch: {self.current_arch} | InstantMode: {is_distilled}")
             
             if self.current_modality == "video":
-                # Video Path (Phase 7)
+                # Video Path (Phase 9 Dynamic)
                 output = self.pipe(
                     prompt=heuristics["prompt"],
                     negative_prompt=heuristics["negative_prompt"],
                     num_frames=kwargs.get("num_frames", sampler_preset.get("num_frames", 24)),
-                    num_inference_steps=kwargs.get("steps", sampler_preset.get("steps", 30)),
-                    guidance_scale=kwargs.get("cfg", sampler_preset.get("cfg", 6.0)),
+                    num_inference_steps=kwargs.get("steps", heuristics["steps"]),
+                    guidance_scale=kwargs.get("cfg", heuristics["cfg"]),
                     width=kwargs.get("width", 720),
                     height=kwargs.get("height", 480),
                 )
                 return output.frames
             else:
-                # Image Path (Phase 8 Instant Mode)
-                # If guidance_distilled, we use cfg=1.0 to trigger the one-pass optimization in diffusers
-                effective_cfg = 1.0 if guidance_distilled else kwargs.get("cfg", sampler_preset.get("cfg", 7.0))
-                effective_steps = kwargs.get("steps", sampler_preset.get("steps", 30))
+                # Image Path (Phase 9 Dynamic)
+                # If guidance_distilled, we usually use cfg=1.0, which should be returned by heuristics["cfg"]
+                effective_cfg = kwargs.get("cfg", heuristics["cfg"])
+                effective_steps = kwargs.get("steps", heuristics["steps"])
                 
                 output = self.pipe(
                     prompt=heuristics["prompt"],
