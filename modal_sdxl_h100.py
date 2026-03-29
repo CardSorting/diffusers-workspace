@@ -79,7 +79,7 @@ def migrate_model_file(filename: str):
     network_file_systems={"/mnt/nfs": model_nfs},
     volumes={"/mnt/vol": model_volume},
     scaledown_window=300,
-    startup_timeout=600,
+    startup_timeout=1200,
 )
 class OmniInferenceH100:
     @modal.enter()
@@ -99,10 +99,12 @@ class OmniInferenceH100:
         ]
         for w, h in warmup_configs:
             try:
+                engine.log_resource_usage(f"Warmup-{w}x{h}-Start")
                 log.info(f"[H100] Warming up {w}x{h} (this includes compilation on FIRST run)...")
                 w_start = time.time()
                 self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
                 log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
+                engine.log_resource_usage(f"Warmup-{w}x{h}-End")
             except Exception as e:
                 log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
         log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")

@@ -28,7 +28,7 @@ def build_image(python_version="3.12", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v2-coldstart-opt",
+            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v3-no-torchao",
             "TORCHINDUCTOR_FX_GRAPH_CACHE": "1",
             "TORCHINDUCTOR_CACHE_DIR": "/mnt/nfs/inductor_cache",
             "HF_HUB_ENABLE_HF_TRANSFER": "1"
@@ -45,7 +45,6 @@ def build_image(python_version="3.12", common_dir=None):
             "fastapi[standard]",
             "psutil",
             "opencv-python",
-            "torchao==0.16.0",
             "peft",
             "bitsandbytes",
             "huggingface_hub[hf_transfer]"
@@ -125,7 +124,8 @@ class OmniEngine:
         if not tokenizer: return prompt
         
         try:
-            tokens = tokenizer.encode(prompt, add_special_tokens=False)
+            # Suppress transformers verbose warning during explicit truncation
+            tokens = tokenizer.encode(prompt, add_special_tokens=False, verbose=False)
             if len(tokens) > max_length:
                 log.warning(f"[Engine] Prompt too long ({len(tokens)} tokens), truncating to {max_length} to avoid indexing errors.")
                 return tokenizer.decode(tokens[:max_length], skip_special_tokens=True)
@@ -143,6 +143,8 @@ class OmniEngine:
         torch.backends.cudnn.allow_tf32 = True
         torch.backends.cuda.enable_flash_sdp(True)
         torch.set_float32_matmul_precision("high")
+        
+        log_resource_usage("Pre-Load")
 
         config = MODELS_CONFIG.get(model_name)
         if not config and model_name != "upscaler":
@@ -209,25 +211,20 @@ class OmniEngine:
              # self.pipe.enable_sag()
              if enable_h100_optimizations:
                   try:
-                       from torchao.quantization import quantize_, Float8WeightOnlyConfig
-                       log.info("[Engine] H100 Optimization: Starting UNet Quantization...")
-                       quantize_(self.pipe.unet, Float8WeightOnlyConfig())
-                       log.info("[Engine] H100 Optimization: Starting UNet Compilation (Reduce-Overhead)...")
-                       self.pipe.unet = torch.compile(self.pipe.unet, mode="reduce-overhead", fullgraph=False)
-                       log.info("[Engine] H100 Optimization: UNet Quantized + Compiled.")
+                       log.info("[Engine] H100 Optimization: Starting UNet Compilation (Default Mode)...")
+                       log_resource_usage("Pre-Compile")
+                       self.pipe.unet = torch.compile(self.pipe.unet, mode="default", fullgraph=False)
+                       log.info("[Engine] H100 Optimization: UNet Compiled (Default Mode).")
                   except Exception as e:
-                       log.warning(f"[Engine] Quantization/Compile failed: {e}")
+                       log.warning(f"[Engine] Compilation failed: {e}")
         elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
              # Next-gen Transformer optimizations (FP8 and compile)
              try:
-                  from torchao.quantization import quantize_, Float8WeightOnlyConfig
+                  log.info(f"[Engine] H100 Optimization: Compiling {arch} Transformer (Default Mode)...")
                   target_module = getattr(self.pipe, "transformer", None)
                   if target_module:
-                       log.info(f"[Engine] H100 Optimization: Quantizing {arch} Transformer...")
-                       quantize_(target_module, Float8WeightOnlyConfig())
-                       log.info(f"[Engine] H100 Optimization: Compiling {arch} Transformer...")
-                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="reduce-overhead", fullgraph=False))
-                       log.info(f"[Engine] H100 Optimization: {arch} Transformer Quantized + Compiled.")
+                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="default", fullgraph=False))
+                       log.info(f"[Engine] H100 Optimization: {arch} Transformer Compiled.")
              except Exception as e:
                   log.warning(f"[Engine] Optimization failed for {arch}: {e}")
 
