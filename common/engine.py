@@ -121,9 +121,11 @@ class OmniEngine:
         gc.collect()
         torch.cuda.empty_cache()
         
-        # Ultra-Modernization: Enable TF32
+        # Ultra-Modernization: Enable TF32 and FlashAttention
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cuda.enable_flash_sdp(True)
+        torch.set_float32_matmul_precision("high")
 
         config = MODELS_CONFIG.get(model_name)
         if not config and model_name != "upscaler":

@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 # Import common logic
 from common import engine, models, config
+from common.logger import log
 
 # Configuration and Image Build
 image = engine.build_image()
@@ -85,6 +86,21 @@ class OmniInferenceH100:
         # Phase 7: OmniEngine Initialization
         self.engine = engine.OmniEngine(model_volume, semaphore_limit=4)
         self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
+        
+        # Expanded Warmup Cycle: Pre-compile common aspect ratios
+        log.info("[H100] Starting Expanded Warmup Cycle...")
+        warmup_configs = [
+            (1024, 1024), # 1:1
+            (1344, 768),  # 16:9
+            (768, 1344)   # 9:16
+        ]
+        for w, h in warmup_configs:
+            try:
+                log.info(f"[H100] Warming up {w}x{h}...")
+                self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
+            except Exception as e:
+                log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
+        log.info("[H100] Warmup Cycle Complete.")
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput):
@@ -103,6 +119,7 @@ class OmniInferenceH100:
             with open(f"/mnt/vol/{job_id}.png", "wb") as f: f.write(image_bytes)
             model_volume.commit()
             jobs[job_id] = {"status": "completed", "updated_at": time.time(), "job_id": job_id}
+            return image_bytes
         except Exception as e:
             jobs[job_id] = {"status": "failed", "error": str(e), "updated_at": time.time(), "job_id": job_id}
 
