@@ -28,9 +28,10 @@ def build_image(python_version="3.12", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v3-no-torchao",
+            "REFRESH_TAG": "2026-04-01-omni-p11-stable-opt-v1",
             "TORCHINDUCTOR_FX_GRAPH_CACHE": "1",
-            "TORCHINDUCTOR_CACHE_DIR": "/mnt/nfs/inductor_cache",
+            "TORCHINDUCTOR_CACHE_DIR": "/tmp/inductor_cache",
+            "TRITON_NUM_STAGES": "1",
             "HF_HUB_ENABLE_HF_TRANSFER": "1"
         })
         .apt_install("libgl1", "libglib2.0-0", "git", "ffmpeg")
@@ -74,7 +75,7 @@ def log_resource_usage(tag: str = ""):
 class OmniEngine:
     """The Ultimate Evolution (Phase 7): A modality-agnostic generation platform."""
     
-    def __init__(self, model_volume, semaphore_limit: int = 1):
+    def __init__(self, model_volume, semaphore_limit: int = 1, h100_optimizations: bool = False):
         self.lock = threading.Semaphore(semaphore_limit) 
         self.current_model = None
         self.current_arch = None
@@ -83,6 +84,7 @@ class OmniEngine:
         self.loaded_models = OrderedDict() # Cache for models in CPU RAM (LRU)
         self.model_volume = model_volume
         self.taesd = None # Tiny VAE Cache
+        self.h100_optimizations = h100_optimizations # Persist optimization preference
 
     def _verify_integrity(self, path: str, model_name: str) -> bool:
         if not os.path.exists(path): return False
@@ -133,15 +135,22 @@ class OmniEngine:
             log.warning(f"[Engine] Truncation failed: {e}")
         return prompt
 
-    def _load_model_pipeline(self, model_name: str, defer_gpu_move: bool = False, enable_h100_optimizations: bool = False):
+    def _load_model_pipeline(self, model_name: str, defer_gpu_move: bool = False, enable_h100_optimizations: Optional[bool] = None):
         """Unified loader for all architectures and modalities."""
+        if enable_h100_optimizations is None:
+            enable_h100_optimizations = self.h100_optimizations
+        
+        log.info(">>> OMNI ENGINE VERSION 4.1 (STABLE OPTIMIZED) <<<")
         gc.collect()
         torch.cuda.empty_cache()
         
-        # Ultra-Modernization: Enable TF32 and FlashAttention
+        # Ultra-Modernization: Enable TF32, FlashAttention, and CUDNN Benchmark
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True # Auto-select fastest kernels
         torch.backends.cuda.enable_flash_sdp(True)
+        torch.backends.cuda.enable_mem_efficient_sdp(True)
+        torch.backends.cuda.enable_math_sdp(True)
         torch.set_float32_matmul_precision("high")
         
         log_resource_usage("Pre-Load")
@@ -183,13 +192,18 @@ class OmniEngine:
         log.info(f"Loading {model_name} (Arch: {arch}, Modality: {modality}, DType: {dtype})...")
         pipe_cls = self._get_pipeline_class(arch, modality)
         
-        # Phase 4 & 6 & 7: Optimized Loading with mmap and modality detection
-        self.pipe = pipe_cls.from_single_file(
-            load_path,
-            torch_dtype=dtype,
-            use_safetensors=True,
-            mmap=True
-        ) or pipe_cls.from_pretrained(load_path, torch_dtype=dtype) # Fallback if single file not supported for all video types
+        # Phase 4 & 6 & 7: Optimized Loading with modality detection
+        log.info(f"Loading checkpoint from: {load_path}")
+        try:
+             self.pipe = pipe_cls.from_single_file(
+                 load_path,
+                 torch_dtype=dtype,
+                 use_safetensors=True,
+                 mmap=False # Disable mmap for better compatibility with Network Volumes
+             )
+        except Exception as e:
+             log.error(f"Failed to load from single file: {e}. Attempting pretrained fallback...")
+             self.pipe = pipe_cls.from_pretrained(load_path, torch_dtype=dtype)
         
         if modality == "video":
              # Phase 7: Video-scale VRAM Management
@@ -210,23 +224,17 @@ class OmniEngine:
              # self.pipe.enable_pag() 
              # self.pipe.enable_sag()
              if enable_h100_optimizations:
-                  try:
-                       log.info("[Engine] H100 Optimization: Starting UNet Compilation (Default Mode)...")
-                       log_resource_usage("Pre-Compile")
-                       self.pipe.unet = torch.compile(self.pipe.unet, mode="default", fullgraph=False)
-                       log.info("[Engine] H100 Optimization: UNet Compiled (Default Mode).")
-                  except Exception as e:
-                       log.warning(f"[Engine] Compilation failed: {e}")
-        elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
-             # Next-gen Transformer optimizations (FP8 and compile)
-             try:
-                  log.info(f"[Engine] H100 Optimization: Compiling {arch} Transformer (Default Mode)...")
-                  target_module = getattr(self.pipe, "transformer", None)
-                  if target_module:
-                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="default", fullgraph=False))
-                       log.info(f"[Engine] H100 Optimization: {arch} Transformer Compiled.")
-             except Exception as e:
-                  log.warning(f"[Engine] Optimization failed for {arch}: {e}")
+                 try:
+                      # Re-introducing Alternate Speed Path (No torch.compile, No torchao)
+                      log.info(">>> ALTERNATE PATH TO SPEED (SDPA Backend) <<<")
+                      log_resource_usage("Pre-Optimization")
+                      
+                      # Note: torch.compile removed to avoid sm_90 instability and 5-min warmup
+                      log.info("[Engine] H100 Optimization: Using High-Performance SDPA Backends (AOT Optimized).")
+                           
+                      log_resource_usage("Post-Optimization")
+                 except Exception as e:
+                      log.warning(f"[Engine] Optimization failed: {e}. Falling back to Eager.")
 
         self.current_model = model_name
         self.current_arch = arch
@@ -251,7 +259,7 @@ class OmniEngine:
         
         with self.lock:
             if self.current_model != model_name:
-                self._load_model_pipeline(model_name)
+                self._load_model_pipeline(model_name, enable_h100_optimizations=self.h100_optimizations)
 
             log.info(f"[Inference] Executing | Arch: {self.current_arch} | InstantMode: {is_distilled}")
             

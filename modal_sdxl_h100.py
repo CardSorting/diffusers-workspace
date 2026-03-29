@@ -84,13 +84,13 @@ def migrate_model_file(filename: str):
 class OmniInferenceH100:
     @modal.enter()
     def setup(self):
-        # Phase 7: OmniEngine Initialization
-        self.engine = engine.OmniEngine(model_volume, semaphore_limit=4)
-        self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
+        # Phase 11: OmniEngine Initialization (STABLE OPTIMIZED)
+        self.engine = engine.OmniEngine(model_volume, semaphore_limit=4, h100_optimizations=True)
+        self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
-        # Expanded Warmup Cycle: Pre-compile common aspect ratios
-        log.info("[H100] Starting Expanded Warmup Cycle...")
-        log.info("[H100] NOTE: The first generation will trigger torch.compile, which may take 2-5 minutes.")
+        # Expanded Warmup Cycle: ALTERNATE SPEED PATH (SDPA Optimized)
+        log.info("[H100] Starting ALTERNATE SPEED Warmup Cycle...")
+        log.info("[H100] NOTE: This uses high-performance SDPA backends (No torch.compile).")
         total_start = time.time()
         warmup_configs = [
             (1024, 1024), # 1:1
@@ -100,7 +100,7 @@ class OmniInferenceH100:
         for w, h in warmup_configs:
             try:
                 engine.log_resource_usage(f"Warmup-{w}x{h}-Start")
-                log.info(f"[H100] Warming up {w}x{h} (this includes compilation on FIRST run)...")
+                log.info(f"[H100] Warming up {w}x{h}...")
                 w_start = time.time()
                 self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
                 log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
@@ -110,7 +110,7 @@ class OmniInferenceH100:
         log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
 
     @modal.method()
-    def process_job(self, job_id: str, input_data: models.JobInput):
+    def process_job(self, job_id: str, input_data: models.JobInput, **kwargs):
         import time
         jobs[job_id] = {"status": "generating", "updated_at": time.time(), "job_id": job_id}
         try:

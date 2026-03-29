@@ -3,13 +3,13 @@ import os
 import uuid
 import time
 import sys
-from common import models
+from common import models, config
 
 # Config for Test Script
 # IMPORTANT: Ensure the app is deployed with: modal deploy modal_sdxl_h100.py
 APP_NAME = "sdxl-multi-model-h100"
 OUTPUT_DIR = "h100_optimization_results"
-MODEL_NAME = "sdxl-lightning"  # Using 8-step model for faster total test time
+MODEL_NAME = config.DEFAULT_MODEL
 
 # Ensure output directory exists
 if not os.path.exists(OUTPUT_DIR):
@@ -56,8 +56,7 @@ def run_test():
                     steps=8,
                     width=width,
                     height=height
-                ),
-                timeout=900
+                )
             )
             
             # Since we modified modal_sdxl_h100.py to return bytes, we can save directly
