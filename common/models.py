@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Literal
 
 DEFAULT_MODEL = "wai-illustrious"
@@ -27,8 +27,10 @@ class InferenceParams(BaseModel):
     scheduler: Literal["Euler a", "DPM++ 2M Karras", "FlowMatchEuler"] = "Euler a"
     width: Optional[int] = Field(None, ge=512, le=2048)
     height: Optional[int] = Field(None, ge=512, le=2048)
+    pag_scale: float = Field(3.0, ge=0.0, le=10.0)
 
-    @validator("width", "height")
+    @field_validator("width", "height", mode="after")
+    @classmethod
     def must_be_multiple_of_8(cls, v):
         if v is not None and v % 8 != 0:
             raise ValueError("Dimensions must be a multiple of 8")
@@ -44,7 +46,8 @@ class JobInput(InferenceParams):
     width: Optional[int] = Field(None, ge=512, le=2048)
     height: Optional[int] = Field(None, ge=512, le=2048)
 
-    @validator("aspect_ratio")
+    @field_validator("aspect_ratio", mode="after")
+    @classmethod
     def validate_aspect_ratio(cls, v):
         allowed = ["1:1", "16:9", "9:16", "21:9", "9:21", "3:2", "2:3", "4:5", "5:4"]
         if v and v not in allowed:

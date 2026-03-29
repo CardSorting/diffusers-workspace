@@ -20,7 +20,7 @@ model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missin
 jobs = modal.Dict.from_name("sdxl-jobs", create_if_missing=True)
 
 # Define FastAPI app
-web_app = FastAPI(title="SDXL Multi-Model H100", description="Async Image Generation API (H100)")
+web_app = FastAPI(title="SDXL Multi-Model H100", description="Async Image Generation API (H100) - Ultra 3.1.0")
 web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @web_app.get("/ping")
@@ -77,7 +77,6 @@ class Model:
     @modal.enter()
     def setup_engine(self):
         import torch
-        sdxl_common.patch_libraries()
         os.makedirs("/vol/jobs", exist_ok=True)
         self.engine = sdxl_common.SDXLEngine(model_volume=model_volume, semaphore_limit=6)
         self.engine._load_model_pipeline(sdxl_common.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
@@ -92,6 +91,7 @@ class Model:
                 negative_prompt=input_data.negative_prompt, steps=input_data.steps, 
                 cfg=input_data.cfg, scheduler=input_data.scheduler, 
                 width=input_data.width or 1024, height=input_data.height or 1024,
+                pag_scale=input_data.pag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
             with open(f"/vol/jobs/{job_id}.png", "wb") as f: f.write(image_bytes)

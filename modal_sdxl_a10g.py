@@ -113,6 +113,7 @@ class Model:
                 scheduler=input_data.scheduler, 
                 width=input_data.width, 
                 height=input_data.height,
+                pag_scale=input_data.pag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
             
@@ -152,12 +153,12 @@ class Model:
     @modal.asgi_app()
     def web(self):
         """Web App for A100 Async API."""
-        web = FastAPI(title="SDXL Multi-Model A10G V2")
+        web_app = FastAPI(title="SDXL Multi-Model A10G", description="Async Image Generation API (A10G) - Ultra 3.1.0")
         
-        @web.get("/health")
-        async def health(): return {"status": "healthy", "version": "2.0.2"}
+        @web_app.get("/health")
+        async def health(): return {"status": "healthy", "version": "3.1.0-ultra"}
             
-        @web.post("/generate", status_code=202)
+        @web_app.post("/generate", status_code=202)
         async def generate_job(input_data: models.JobInput):
             job_id = str(uuid.uuid4())
             now = time.time()

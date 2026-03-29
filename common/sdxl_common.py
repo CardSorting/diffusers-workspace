@@ -33,7 +33,7 @@ MODELS = {
 
 DEFAULT_MODEL = "wai-illustrious"
 
-def build_image(python_version="3.10", common_dir=None):
+def build_image(python_version="3.12", common_dir=None):
     """
     Builds the Modal Image with necessary dependencies.
     """
@@ -41,25 +41,25 @@ def build_image(python_version="3.10", common_dir=None):
         common_dir = os.path.dirname(__file__)
     
     return (
-        modal.Image.from_registry("nvidia/cuda:12.4.0-devel-ubuntu22.04", add_python=python_version)
+        modal.Image.from_registry("nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python=python_version)
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-02-06-nova"
+            "REFRESH_TAG": "2026-03-29-ultra"
         })
         .apt_install("libgl1", "libglib2.0-0", "git")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
-        .pip_install("torch==2.4.0", "torchvision==0.19.0", index_url="https://download.pytorch.org/whl/cu124")
-        .pip_install("https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.4cxx11abiFALSE-cp310-cp310-linux_x86_64.whl")
+        .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url="https://download.pytorch.org/whl/cu124")
         .pip_install(
-            "diffusers",
-            "transformers",
-            "accelerate",
+            "diffusers==0.34.0",
+            "transformers==4.48.0",
+            "accelerate==1.3.0",
             "safetensors",
             "fastapi[standard]",
-            "psutil"
+            "psutil",
+            "taesd",
+            "torchao"
         )
-        .run_commands("pip install basicsr realesrgan --no-build-isolation")
         .add_local_dir(common_dir, remote_path="/root/common")
     )
 
@@ -82,34 +82,7 @@ def log_resource_usage(tag: str = ""):
     except Exception as e:
         print(f"[Telemetry] Error logging resources: {e}")
 
-def patch_libraries():
-    """Unifies all library monkey-patches (e.g., basicsr/torchvision fix)."""
-    import torchvision.transforms.functional as F
-    import torchvision.transforms
-    
-    # basicsr incompatibility with torchvision 0.17+
-    sys.modules["torchvision.transforms.functional_tensor"] = F
-    if not hasattr(torchvision.transforms, "functional_tensor"):
-        torchvision.transforms.functional_tensor = F
-    
-    # FlowMatchEuler compatibility for SDXL pipelines
-    try:
-        import torch
-        from diffusers import FlowMatchEulerDiscreteScheduler
-        print("[Init] Patching FlowMatchEulerDiscreteScheduler for SDXL compatibility...")
-        if not hasattr(FlowMatchEulerDiscreteScheduler, "init_noise_sigma"):
-            setattr(FlowMatchEulerDiscreteScheduler, "init_noise_sigma", property(lambda self: 1.0))
-        if not hasattr(FlowMatchEulerDiscreteScheduler, "scale_model_input"):
-            def scale_model_input(self, sample, timestep):
-                return sample
-            setattr(FlowMatchEulerDiscreteScheduler, "scale_model_input", scale_model_input)
-    except ImportError:
-        print("[Init] FlowMatchEulerDiscreteScheduler not found, skipping patch.")
-
-    print("[Init] Library patches applied.")
-
-# Apply patches immediately on import
-patch_libraries()
+# Removed legacy patches for basicsr/torchvision
 
 class SDXLEngine:
     def __init__(self, model_volume, semaphore_limit: int = 1):
@@ -123,6 +96,7 @@ class SDXLEngine:
         self.pipe = None
         self.loaded_models = OrderedDict() # Cache for models in CPU RAM (LRU)
         self.model_volume = model_volume
+        self.taesd = None # Tiny VAE Cache
 
     def _verify_integrity(self, path: str, model_name: str) -> bool:
         """Checks if the file exists and has a reasonable size."""
@@ -150,6 +124,11 @@ class SDXLEngine:
         # Aggressive cleanup before loading
         gc.collect()
         torch.cuda.empty_cache()
+        
+        # Ultra-Modernization: Enable TF32 for Ampere/Hopper speedups
+        print("[Modernization] Enabling TF32 Precision...")
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
 
         if model_name not in MODELS and model_name != "upscaler":
             raise ValueError(f"Model '{model_name}' not found. Available models: {list(MODELS.keys())}")
@@ -252,15 +231,51 @@ class SDXLEngine:
         print(f"Loading model '{model_name}' from {source_type} ({load_path})...")
         try:
             load_start = time.time()
-            dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+            # Determine optimal dtype for hardware
+            dtype = torch.bfloat16 if enable_h100_optimizations else torch.float16
+            
             self.pipe = StableDiffusionXLPipeline.from_single_file(
                 load_path,
                 torch_dtype=dtype,
-                use_safetensors=True
+                use_safetensors=True,
+                mmap=True # Phase 4: Zero-copy weight loading from Volume
             )
-            self.pipe.to("cuda", dtype=torch.float16)
+            self.pipe.to("cuda", dtype=dtype)
+            
+            # Phase 4 Modernization: torchao FP8 for H100
+            if enable_h100_optimizations:
+                 try:
+                     from torchao.quantization import quantize_, float8_weight_only
+                     print("[Modernization] Applying torchao native FP8 (Hopper) quantization...")
+                     quantize_(self.pipe.unet, float8_weight_only())
+                 except Exception as e:
+                     print(f"[Modernization] Warning: torchao quantization failed: {e}")
+            
+            # Load TAESD for fast previews/hires-fix base
+            if self.taesd is None:
+                try:
+                    from taesd import TAESD
+                    print("[Modernization] Loading TinyVAE (TAESD)...")
+                    self.taesd = TAESD.from_pretrained("madebyollin/taesd-xl", torch_dtype=dtype).to("cuda")
+                except Exception as e:
+                    print(f"Warning: Could not load TAESD: {e}")
+            
+            # Phase 2 & 3 Modernization: Explicit SDPA, FreeU, and PAG
+            print("[Modernization] Enabling FreeU v2, SDPA, and PAG...")
+            self.pipe.enable_freeu(s1=0.6, s2=0.4, b1=1.1, b2=1.2)
+            self.pipe.enable_pag()
+            
+            # Phase 2 & 4 Modernization: torch.compile
+            if enable_h100_optimizations:
+                 print("[Modernization] Applying torch.compile (max-autotune) to UNet/Hopper...")
+                 try:
+                     # Phase 4: Upgrade to max-autotune for Hopper-class speedups
+                     self.pipe.unet = torch.compile(self.pipe.unet, mode="max-autotune", fullgraph=True)
+                 except Exception as e:
+                     print(f"[Modernization] Warning: UNet compilation failed: {e}")
+
             # Log activation confirmation
-            print(f'{{"message": "model_loaded", "method": "flash_attention_2", "latency": {time.time() - load_start:.2f}}}')
+            print(f'{{"message": "model_loaded", "method": "sdpa", "latency": {time.time() - load_start:.2f}}}')
 
             # Optimizations
             try:
@@ -309,7 +324,7 @@ class SDXLEngine:
             self.current_model = None
             raise e
 
-    def generate(self, prompt: str, model_name: str = DEFAULT_MODEL, negative_prompt: str = "", steps: int = 30, cfg: float = 7.0, scheduler: str = "Euler a", width: int = None, height: int = None, migrate_callback=None) -> bytes:
+    def generate(self, prompt: str, model_name: str = DEFAULT_MODEL, negative_prompt: str = "", steps: int = 30, cfg: float = 7.0, scheduler: str = "Euler a", width: int = None, height: int = None, pag_scale: float = 3.0, migrate_callback=None) -> bytes:
         """Run inference core logic. migrate_callback is a function to spawn migration if needed."""
         from diffusers import EulerAncestralDiscreteScheduler, DPMSolverMultistepScheduler, StableDiffusionXLImg2ImgPipeline
         import torch
@@ -391,15 +406,25 @@ class SDXLEngine:
                     final_height = (int(target_height * 1.5) // 8) * 8
                     print(f"[{request_id}] Hires Resize: {gen_width}x{gen_height} -> {final_width}x{final_height}")
 
+                # Use TAESD for base image if we are doing hires-fix to save decoding time
+                original_vae = self.pipe.vae
+                if do_hires_fix and self.taesd is not None:
+                    self.pipe.vae = self.taesd
+
                 base_image = self.pipe(
                     prompt=proc_prompt,
                     negative_prompt=proc_negative_prompt,
                     num_inference_steps=proc_steps,
                     guidance_scale=proc_cfg,
+                    pag_scale=pag_scale,
                     width=gen_width,
                     height=gen_height,
                     output_type="pil"
                 ).images[0]
+                
+                # Restore full VAE
+                if do_hires_fix and self.taesd is not None:
+                    self.pipe.vae = original_vae
                 timings["base_inference"] = time.time() - gen_start
                 
                 final_image = base_image
@@ -407,49 +432,43 @@ class SDXLEngine:
                 if do_hires_fix:
                     try:
                         hires_start = time.time()
-                        upscaler_path = f"/vol/{UPSCALER_MODEL}"
-                        if not os.path.exists(upscaler_path):
-                             self._load_model_pipeline("upscaler", defer_gpu_move=True)
-
-                        from realesrgan import RealESRGANer
-                        from basicsr.archs.rrdbnet_arch import RRDBNet
+                        # Native Hires-Fix: Bi-cubic upscale followed by Image-to-Image refinement
+                        final_width = (int(target_width * 1.5) // 8) * 8
+                        final_height = (int(target_height * 1.5) // 8) * 8
                         
-                        rrdb_model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=6, num_grow_ch=32, scale=4)
-                        upsampler = RealESRGANer(
-                            scale=4, model_path=upscaler_path, model=rrdb_model, tile=0,
-                            half=True if torch.cuda.is_available() else False, device=self.pipe.device
-                        )
+                        print(f"[{request_id}] Native Hires-Fix: {target_width}x{target_height} -> {final_width}x{final_height}")
                         
-                        img_np = np.array(base_image)
-                        upscaled_np, _ = upsampler.enhance(img_np, outscale=4)
-                        upscaled_pil = Image.fromarray(upscaled_np)
-                        resized_pil = upscaled_pil.resize((final_width, final_height), resample=Image.LANCZOS)
+                        # High-quality resize
+                        resized_pil = base_image.resize((final_width, final_height), resample=Image.LANCZOS)
                         timings["hires_upscale"] = time.time() - hires_start
                         
                         refine_start = time.time()
-                        use_half = torch.cuda.is_available()
-                        refiner_pipe = StableDiffusionXLImg2ImgPipeline(**self.pipe.components)
-                        if use_half: refiner_pipe.to("cuda")
+                        from diffusers import StableDiffusionXLImg2ImgPipeline
                         
+                        # Reuse components for the refiner pass to save VRAM and load time
+                        refiner_pipe = StableDiffusionXLImg2ImgPipeline(**self.pipe.components)
+                        # Phase 3 Modernization: Enable PAG on refiner
+                        refiner_pipe.enable_pag()
+                        
+                        # Run refinement at low strength to add detail without changing content
                         final_image = refiner_pipe(
                             prompt=proc_prompt,
                             negative_prompt=proc_negative_prompt,
                             image=resized_pil,
-                            num_inference_steps=20,
-                            strength=0.4,
+                            num_inference_steps=20, # Reduced steps for speed
+                            strength=0.35, # Optimal for detail preservation
                             guidance_scale=proc_cfg,
-                            target_size=(1024, 1024), 
-                            original_size=(final_width, final_height), 
-                            aesthetic_score=6.0,
-                            negative_aesthetic_score=2.5,
+                            pag_scale=pag_scale,
+                            target_size=(target_width, target_height), 
+                            original_size=(final_width, final_height),
                         ).images[0]
                         
                         del refiner_pipe
-                        if use_half: torch.cuda.empty_cache()
+                        torch.cuda.empty_cache()
                         timings["hires_refine"] = time.time() - refine_start
                         log_resource_usage(f"Req:{request_id}-PostHires")
                     except Exception as e:
-                        print(f"[{request_id}] Hires Fix Failed: {e}. Returning base image.")
+                        print(f"[{request_id}] Native Hires Fix Failed: {e}. Returning base image.")
                         import traceback
                         traceback.print_exc()
 
