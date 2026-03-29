@@ -7,7 +7,7 @@ from fastapi import FastAPI, Response, HTTPException
 from fastapi.responses import HTMLResponse
 
 # Import common logic
-from common import engine, models
+from common import engine, models, config
 
 # Configuration and Image Build
 image = engine.build_image()
@@ -40,7 +40,7 @@ def migrate_model_file(filename: str):
         try:
             with open(lock_file, "r") as f:
                 lock_time = float(f.read().strip())
-            if time.time() - lock_time < sdxl_common.LOCK_TIMEOUT:
+            if time.time() - lock_time < config.LOCK_TIMEOUT:
                 return
         except Exception:
             pass
@@ -65,8 +65,8 @@ def migrate_model_file(filename: str):
 @app.cls(
     gpu="A10G",
     image=image,
-    volumes={"/vol": model_volume},
-    network_file_systems={"/nfs": model_nfs},
+    volumes={"/mnt/vol": model_volume},
+    network_file_systems={"/mnt/nfs": model_nfs},
     timeout=600,
     scaledown_window=300, 
     enable_memory_snapshot=True
@@ -78,9 +78,9 @@ class Model:
         import torch
         torch.set_float32_matmul_precision("high")
         
-        self.engine = sdxl_common.SDXLEngine(model_volume=model_volume, semaphore_limit=1)
+        self.engine = engine.OmniEngine(model_volume=model_volume, semaphore_limit=1)
         # Pre-load default model in CPU RAM for fast first request
-        self.engine._load_model_pipeline(sdxl_common.DEFAULT_MODEL, defer_gpu_move=True)
+        self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
         # Warmup
         try:
@@ -88,7 +88,7 @@ class Model:
         except Exception:
              pass
 
-        sdxl_common.log_resource_usage("Container-Startup")
+        engine.log_resource_usage("Container-Startup")
 
     @modal.method()
     def run_inference(self, job_id: str, input_data: models.InferenceParams, seed: int = None, webhook_url: str = None):
@@ -119,7 +119,7 @@ class Model:
             )
             
             output_path = f"{job_id}.png" 
-            with open(f"/vol/{output_path}", "wb") as f:
+            with open(f"/mnt/vol/{output_path}", "wb") as f:
                 f.write(image_bytes)
             model_volume.commit()
             
@@ -157,7 +157,7 @@ class Model:
         web_app = FastAPI(title="Omni-Modal Multi-Model A10G", description="Unified Image + Video Async API [PHASE-7]")
         
         @web_app.get("/health")
-        async def health(): return {"status": "healthy", "version": "3.4.0-ultra"}
+        async def health(): return {"status": "healthy", "version": "3.5.0-ultra-p10"}
             
         @web_app.post("/generate", status_code=202)
         async def generate_job(input_data: models.JobInput):
@@ -180,7 +180,7 @@ class Model:
             if job["status"] == "completed":
                 try:
                     model_volume.reload()
-                    output_path = f"/vol/{job_id}.png"
+                    output_path = f"/mnt/vol/{job_id}.png"
                     if os.path.exists(output_path):
                         with open(output_path, "rb") as f:
                             return Response(content=f.read(), media_type="image/png")
@@ -190,13 +190,13 @@ class Model:
             
         return web
 
-# Version: 1.0.3
+# Version: 1.1.0-ultra
 @app.local_entrypoint()
 def sync():
     """Sync local models to Volume."""
     import subprocess
     remote_files = set([e.path for e in model_volume.listdir("/")])
-    required_files = set(sdxl_common.MODELS.values())
+    required_files = set(config.MODELS.values())
     missing = required_files - remote_files
     
     for filename in missing:

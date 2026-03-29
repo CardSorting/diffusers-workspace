@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 
 # Import common logic
-from common import engine, models
+from common import engine, models, config
 
 # Configuration and Image Build
 image = engine.build_image()
@@ -20,7 +20,7 @@ model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missin
 jobs = modal.Dict.from_name("sdxl-jobs", create_if_missing=True)
 
 # Define FastAPI app
-web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-7]")
+web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-10-ULTRA]")
 web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @web_app.get("/ping")
@@ -49,7 +49,7 @@ async def get_job_result(job_id: str):
                 model_volume.reload()
             except RuntimeError:
                 pass  # Continue without reload - file may already be visible
-            with open(f"/vol/jobs/{job_id}.png", "rb") as f:
+            with open(f"/mnt/vol/{job_id}.png", "rb") as f:
                 return Response(content=f.read(), media_type="image/png")
         except FileNotFoundError: return JSONResponse(content=job_data)
     return JSONResponse(content=job_data)
@@ -62,7 +62,7 @@ def migrate_model_file(filename: str):
     if os.path.exists(lock):
         try:
             with open(lock, "r") as f:
-                if time.time() - float(f.read().strip()) < engine.LOCK_TIMEOUT: return
+                if time.time() - float(f.read().strip()) < config.LOCK_TIMEOUT: return
         except Exception: pass
     try:
         with open(lock, "w") as f: f.write(str(time.time()))
@@ -77,14 +77,14 @@ def migrate_model_file(filename: str):
     image=image,
     network_file_systems={"/mnt/nfs": model_nfs},
     volumes={"/mnt/vol": model_volume},
-    container_idle_timeout=300,
+    scaledown_window=300,
 )
 class OmniInferenceH100:
     @modal.enter()
     def setup(self):
         # Phase 7: OmniEngine Initialization
         self.engine = engine.OmniEngine(model_volume, semaphore_limit=4)
-        self.engine._load_model_pipeline(engine.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
+        self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput):
@@ -100,7 +100,7 @@ class OmniInferenceH100:
                 sag_scale=input_data.sag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
-            with open(f"/vol/jobs/{job_id}.png", "wb") as f: f.write(image_bytes)
+            with open(f"/mnt/vol/{job_id}.png", "wb") as f: f.write(image_bytes)
             model_volume.commit()
             jobs[job_id] = {"status": "completed", "updated_at": time.time(), "job_id": job_id}
         except Exception as e:
@@ -114,7 +114,7 @@ def sync():
     """Sync local models to Volume."""
     import subprocess
     remote_files = set([e.path for e in model_volume.listdir("/")])
-    required_files = set(sdxl_common.MODELS.values())
+    required_files = set(config.MODELS.values())
     missing = required_files - remote_files
     for filename in missing:
         if os.path.exists(filename):

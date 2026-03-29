@@ -16,34 +16,39 @@ from .logger import log
 
 def build_image(python_version="3.12", common_dir=None):
     """
-    Omni-Modal Build Factory (Phase 7).
-    Standardizes the environment across A10G and H100 workers.
+    Omni-Modal Build Factory (Phase 9 - Ultimate).
+    Standardizes the environment with Torch 2.11 and Diffusers 0.37.
     """
     import modal
     if common_dir is None:
         common_dir = os.path.dirname(os.path.abspath(__file__))
     
     return (
-        modal.Image.from_registry(f"nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python=python_version)
+        modal.Image.from_registry(f"nvidia/cuda:12.8.0-devel-ubuntu22.04", add_python=python_version)
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-03-31-omni-p9"
+            "REFRESH_TAG": "2026-03-31-omni-p10-ultra-v1",
+            "TORCHINDUCTOR_FX_GRAPH_CACHE": "1",
+            "TORCHINDUCTOR_CACHE_DIR": "/root/.torch/inductor_cache",
+            "HF_HUB_ENABLE_HF_TRANSFER": "1"
         })
         .apt_install("libgl1", "libglib2.0-0", "git", "ffmpeg")
         .pip_install("numpy", "Cython", "setuptools", "wheel", "packaging", "ninja")
         .pip_install(
-            "torch", 
-            "torchvision", 
-            "transformers", 
-            "diffusers[torch,audio,vision]==0.34.0", 
-            "accelerate", 
+            "torch==2.11.0", 
+            "torchvision==0.23.0", 
+            "transformers==4.55.0", 
+            "diffusers[torch,audio,vision]==0.37.1", 
+            "accelerate==1.5.0", 
             "safetensors",
             "fastapi[standard]",
             "psutil",
-            "taesd",
-            "torchao",
-            "opencv-python"
+            "opencv-python",
+            "torchao==1.2.0",
+            "peft",
+            "bitsandbytes",
+            "huggingface_hub[hf_transfer]"
         )
         .add_local_dir(common_dir, remote_path="/root/common")
     )
@@ -173,24 +178,34 @@ class OmniEngine:
         else:
              self.pipe.to("cuda")
 
-        # Phase 4 & 5 & 6 & 7: Post-load Hardware Optimizations
+        # Phase 10 & 11: Hardware Optimizations with Channels Last
+        if self.current_modality != "video":
+             self.pipe.to(memory_format=torch.channels_last)
+
         if arch == "sdxl":
              self.pipe.enable_freeu(**FREEU_CONFIG)
              self.pipe.enable_pag()
              self.pipe.enable_sag()
-             
              if enable_h100_optimizations:
-                  from torchao.quantization import quantize_, float8_weight_only
-                  quantize_(self.pipe.unet, float8_weight_only())
-                  self.pipe.unet = torch.compile(self.pipe.unet, mode="max-autotune", fullgraph=True)
-        
+                  try:
+                       from torchao.quantization import quantize_, float8_weight_only
+                       # H100 Ultra: Dynamic Quantization + Max Autotune
+                       quantize_(self.pipe.unet, float8_weight_only())
+                       self.pipe.unet = torch.compile(self.pipe.unet, mode="max-autotune", fullgraph=True)
+                       log.info("[Engine] H100 Optimization: UNET Quantized + Compiled (Max-Autotune).")
+                  except Exception as e:
+                       log.warning(f"[Engine] Quantization/Compile failed: {e}")
         elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
              # Next-gen Transformer optimizations (FP8 and compile)
-             from torchao.quantization import quantize_, float8_weight_only
-             target_module = getattr(self.pipe, "transformer", None)
-             if target_module:
-                  quantize_(target_module, float8_weight_only())
-                  setattr(self.pipe, "transformer", torch.compile(target_module, mode="max-autotune", fullgraph=True))
+             try:
+                  from torchao.quantization import quantize_, float8_weight_only
+                  target_module = getattr(self.pipe, "transformer", None)
+                  if target_module:
+                       quantize_(target_module, float8_weight_only())
+                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="max-autotune", fullgraph=True))
+                       log.info(f"[Engine] H100 Optimization: {arch} Transformer Quantized + Compiled.")
+             except Exception as e:
+                  log.warning(f"[Engine] Optimization failed for {arch}: {e}")
 
         self.current_model = model_name
         self.current_arch = arch
