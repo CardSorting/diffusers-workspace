@@ -90,6 +90,7 @@ class OmniInferenceH100:
         
         # Expanded Warmup Cycle: Pre-compile common aspect ratios
         log.info("[H100] Starting Expanded Warmup Cycle...")
+        log.info("[H100] NOTE: The first generation will trigger torch.compile, which may take 2-5 minutes.")
         total_start = time.time()
         warmup_configs = [
             (1024, 1024), # 1:1
@@ -98,7 +99,7 @@ class OmniInferenceH100:
         ]
         for w, h in warmup_configs:
             try:
-                log.info(f"[H100] Warming up {w}x{h}...")
+                log.info(f"[H100] Warming up {w}x{h} (this includes compilation on FIRST run)...")
                 w_start = time.time()
                 self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
                 log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")

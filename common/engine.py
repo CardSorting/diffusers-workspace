@@ -116,6 +116,23 @@ class OmniEngine:
         }
         return mapping.get(arch)
 
+    def _truncate_prompt(self, prompt: str, max_length: int = 77) -> str:
+        """Safely truncates prompt to specified length using pipeline tokenizers."""
+        if not self.pipe or not prompt: return prompt
+        
+        # Check for multiple tokenizers (SDXL) or single (SD/Flux/etc)
+        tokenizer = getattr(self.pipe, "tokenizer", None)
+        if not tokenizer: return prompt
+        
+        try:
+            tokens = tokenizer.encode(prompt, add_special_tokens=False)
+            if len(tokens) > max_length:
+                log.warning(f"[Engine] Prompt too long ({len(tokens)} tokens), truncating to {max_length} to avoid indexing errors.")
+                return tokenizer.decode(tokens[:max_length], skip_special_tokens=True)
+        except Exception as e:
+            log.warning(f"[Engine] Truncation failed: {e}")
+        return prompt
+
     def _load_model_pipeline(self, model_name: str, defer_gpu_move: bool = False, enable_h100_optimizations: bool = False):
         """Unified loader for all architectures and modalities."""
         gc.collect()
@@ -193,10 +210,11 @@ class OmniEngine:
              if enable_h100_optimizations:
                   try:
                        from torchao.quantization import quantize_, Float8WeightOnlyConfig
-                       # H100 Ultra: Dynamic Quantization + Reduce-Overhead
+                       log.info("[Engine] H100 Optimization: Starting UNet Quantization...")
                        quantize_(self.pipe.unet, Float8WeightOnlyConfig())
-                       self.pipe.unet = torch.compile(self.pipe.unet, mode="reduce-overhead", fullgraph=True)
-                       log.info("[Engine] H100 Optimization: UNET Quantized + Compiled (Reduce-Overhead).")
+                       log.info("[Engine] H100 Optimization: Starting UNet Compilation (Reduce-Overhead)...")
+                       self.pipe.unet = torch.compile(self.pipe.unet, mode="reduce-overhead", fullgraph=False)
+                       log.info("[Engine] H100 Optimization: UNet Quantized + Compiled.")
                   except Exception as e:
                        log.warning(f"[Engine] Quantization/Compile failed: {e}")
         elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
@@ -205,8 +223,10 @@ class OmniEngine:
                   from torchao.quantization import quantize_, Float8WeightOnlyConfig
                   target_module = getattr(self.pipe, "transformer", None)
                   if target_module:
+                       log.info(f"[Engine] H100 Optimization: Quantizing {arch} Transformer...")
                        quantize_(target_module, Float8WeightOnlyConfig())
-                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="reduce-overhead", fullgraph=True))
+                       log.info(f"[Engine] H100 Optimization: Compiling {arch} Transformer...")
+                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="reduce-overhead", fullgraph=False))
                        log.info(f"[Engine] H100 Optimization: {arch} Transformer Quantized + Compiled.")
              except Exception as e:
                   log.warning(f"[Engine] Optimization failed for {arch}: {e}")
@@ -256,9 +276,13 @@ class OmniEngine:
                 effective_cfg = kwargs.get("cfg", heuristics["cfg"])
                 effective_steps = kwargs.get("steps", heuristics["steps"])
                 
+                # Truncate prompts to avoid indexing errors with long quality boosters
+                final_prompt = self._truncate_prompt(heuristics["prompt"])
+                final_neg = self._truncate_prompt(heuristics["negative_prompt"])
+                
                 output = self.pipe(
-                    prompt=heuristics["prompt"],
-                    negative_prompt=heuristics["negative_prompt"] if (self.current_arch != "flux" and not guidance_distilled) else None,
+                    prompt=final_prompt,
+                    negative_prompt=final_neg if (self.current_arch != "flux" and not guidance_distilled) else None,
                     num_inference_steps=effective_steps,
                     guidance_scale=effective_cfg,
                     width=kwargs.get("width", 1024),
