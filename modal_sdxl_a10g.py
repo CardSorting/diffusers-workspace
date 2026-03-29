@@ -173,7 +173,7 @@ class Model:
             )
             return {"job_id": job_id, "status": "queued"}
             
-        @web.get("/result/{job_id}")
+        @web_app.get("/result/{job_id}")
         async def job_status(job_id: str):
             job = jobs.get(job_id)
             if not job: raise HTTPException(status_code=404, detail="Job not found")
@@ -188,7 +188,7 @@ class Model:
                 except Exception: raise HTTPException(status_code=500)
             return job
             
-        return web
+        return web_app
 
 # Version: 1.1.0-ultra
 @app.local_entrypoint()

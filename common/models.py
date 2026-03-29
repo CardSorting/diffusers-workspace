@@ -18,7 +18,12 @@ class InferenceParams(BaseModel):
         "crystal-cuteness",
         "veretoon-v10",
         "chenkin-noob-xl",
-        "nova-3d-cg-xl"
+        "nova-3d-cg-xl",
+        "flux-schnell",
+        "sdxl-lightning",
+        "hyper-illustrious",
+        "cogvideox-5b",
+        "ltx-video"
     ] = DEFAULT_MODEL
     negative_prompt: str = ""
     steps: int = Field(30, ge=1, le=100)

@@ -1,11 +1,12 @@
 import modal
 import time
 import asyncio
+from common import models
 
 # Connect to the deployed application
-app_name = "sdxl-multi-model"
+app_name = "sdxl-multi-model-h100"
 try:
-    Model = modal.Cls.from_name(app_name, "Model")
+    Model = modal.Cls.from_name(app_name, "OmniInferenceH100")
 except Exception as e:
     print(f"Error looking up app '{app_name}'. Make sure you have deployed it first.")
     raise e
@@ -15,11 +16,15 @@ async def run_inference(i):
     start = time.time()
     try:
         # Using a simple prompt
-        img_bytes = await Model().run_inference.remote.aio(
-            prompt="A futuristic H100 GPU chip glowing with power, cyberpunk style, 8k resolution, highly detailed",
-            steps=20,
-            width=1024,
-            height=1024
+        img_bytes = await Model().process_job.remote.aio(
+            job_id=f"test-{i}",
+            input_data=models.JobInput(
+                prompt="A futuristic H100 GPU chip glowing with power, cyberpunk style, 8k resolution, highly detailed",
+                model="sdxl-lightning",
+                steps=8,
+                width=1024,
+                height=1024
+            )
         )
         duration = time.time() - start
         print(f"[Req {i}] Finished in {duration:.2f}s")

@@ -105,14 +105,14 @@ class OmniEngine:
             FluxPipeline, 
             StableDiffusion3Pipeline,
             CogVideoXPipeline,
-            LTXVideoPipeline
+            LTXPipeline
         )
         mapping = {
             "sdxl": StableDiffusionXLPipeline,
             "flux": FluxPipeline,
             "sd3": StableDiffusion3Pipeline,
             "cog": CogVideoXPipeline,
-            "ltx": LTXVideoPipeline
+            "ltx": LTXPipeline
         }
         return mapping.get(arch)
 
@@ -184,13 +184,15 @@ class OmniEngine:
 
         if arch == "sdxl":
              self.pipe.enable_freeu(**FREEU_CONFIG)
-             self.pipe.enable_pag()
-             self.pipe.enable_sag()
+             # PAG/SAG are deprecated or moved in 0.37.1. 
+             # To enable PAG, use StableDiffusionXLPAGPipeline or AutoPipeline.from_pipe(pipe, enable_pag=True)
+             # self.pipe.enable_pag() 
+             # self.pipe.enable_sag()
              if enable_h100_optimizations:
                   try:
-                       from torchao.quantization import quantize_, float8_weight_only
+                       from torchao.quantization import quantize_, Float8WeightOnlyConfig
                        # H100 Ultra: Dynamic Quantization + Max Autotune
-                       quantize_(self.pipe.unet, float8_weight_only())
+                       quantize_(self.pipe.unet, Float8WeightOnlyConfig())
                        self.pipe.unet = torch.compile(self.pipe.unet, mode="max-autotune", fullgraph=True)
                        log.info("[Engine] H100 Optimization: UNET Quantized + Compiled (Max-Autotune).")
                   except Exception as e:
@@ -198,10 +200,10 @@ class OmniEngine:
         elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
              # Next-gen Transformer optimizations (FP8 and compile)
              try:
-                  from torchao.quantization import quantize_, float8_weight_only
+                  from torchao.quantization import quantize_, Float8WeightOnlyConfig
                   target_module = getattr(self.pipe, "transformer", None)
                   if target_module:
-                       quantize_(target_module, float8_weight_only())
+                       quantize_(target_module, Float8WeightOnlyConfig())
                        setattr(self.pipe, "transformer", torch.compile(target_module, mode="max-autotune", fullgraph=True))
                        log.info(f"[Engine] H100 Optimization: {arch} Transformer Quantized + Compiled.")
              except Exception as e:
