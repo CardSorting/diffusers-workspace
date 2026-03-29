@@ -29,31 +29,41 @@ def run_test():
         print("    Please deploy the app first: modal deploy modal_sdxl_h100.py")
         sys.exit(1)
 
-    # Define test configurations (as requested: common aspect ratios)
+    # Define test configurations with NEW CREATIVE PROMPTS (Phase 11: Alternate Speed Path)
     test_configs = [
-        {"desc": "Square (1:1)", "w": 1024, "h": 1024},
-        {"desc": "Landscape (16:9)", "w": 1344, "h": 768},
-        {"desc": "Portrait (9:16)", "w": 768, "h": 1344}
+        {
+            "desc": "Square (1:1) - Cyberpunk Anime", 
+            "w": 1024, "h": 1024,
+            "prompt": "An ethereal cyberpunk fox spirit in a Tokyo alleyway, glowing blue flames, intricate traditional kimono with circuit patterns, soft volumetric lighting, masterpiece, high quality anime style"
+        },
+        {
+            "desc": "Landscape (16:9) - Sci-Fi Vista", 
+            "w": 1344, "h": 768,
+            "prompt": "Breathtaking landscape of a floating crystal forest on a distant ringed planet, multiple moons in the sky, shimmering waterfall made of liquid light, hyper-detailed, cinematic wide shot"
+        },
+        {
+            "desc": "Portrait (9:16) - Gothic Fantasy", 
+            "w": 768, "h": 1344,
+            "prompt": "Dark gothic queen standing in a rain-slicked cathedral, silver armor adorned with black roses, raven wings behind her, dramatic lighting from the stained glass, intricate textures, masterpiece, portrait shot"
+        }
     ]
 
     for cfg in test_configs:
         width, height = cfg["w"], cfg["h"]
         job_id = str(uuid.uuid4())
-        filename = f"{OUTPUT_DIR}/h100_opt_{width}x{height}_{job_id[:8]}.png"
+        filename = f"{OUTPUT_DIR}/h100_alternate_{width}x{height}_{job_id[:8]}.png"
         
         print(f"\n[*] Testing {cfg['desc']} ({width}x{height})...")
         start_time = time.time()
         
         try:
-            # Note: We're calling the method via .remote()
-            # This triggers the @modal.enter() logic and uses the warmed up Inductor kernels
-            print("    Requesting generation (with 900s timeout for warmup)...")
+            print("    Requesting generation (Alternate Speed Path - SDPA Optimized)...")
             image_bytes = h100_instance.process_job.remote(
                 job_id=job_id,
                 input_data=models.JobInput(
-                    prompt=f"A hyper-realistic cinematic masterpiece, {cfg['desc']} shot of a futuristic neon city, glowing GPU chips, high detail, 8k",
+                    prompt=cfg["prompt"],
                     model=MODEL_NAME,
-                    steps=8,
+                    steps=30, # Standard steps for quality verification
                     width=width,
                     height=height
                 )
