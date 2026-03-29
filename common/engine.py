@@ -193,10 +193,10 @@ class OmniEngine:
              if enable_h100_optimizations:
                   try:
                        from torchao.quantization import quantize_, Float8WeightOnlyConfig
-                       # H100 Ultra: Dynamic Quantization + Max Autotune
+                       # H100 Ultra: Dynamic Quantization + Reduce-Overhead
                        quantize_(self.pipe.unet, Float8WeightOnlyConfig())
-                       self.pipe.unet = torch.compile(self.pipe.unet, mode="max-autotune", fullgraph=True)
-                       log.info("[Engine] H100 Optimization: UNET Quantized + Compiled (Max-Autotune).")
+                       self.pipe.unet = torch.compile(self.pipe.unet, mode="reduce-overhead", fullgraph=True)
+                       log.info("[Engine] H100 Optimization: UNET Quantized + Compiled (Reduce-Overhead).")
                   except Exception as e:
                        log.warning(f"[Engine] Quantization/Compile failed: {e}")
         elif arch in ["flux", "cog", "ltx"] and enable_h100_optimizations:
@@ -206,7 +206,7 @@ class OmniEngine:
                   target_module = getattr(self.pipe, "transformer", None)
                   if target_module:
                        quantize_(target_module, Float8WeightOnlyConfig())
-                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="max-autotune", fullgraph=True))
+                       setattr(self.pipe, "transformer", torch.compile(target_module, mode="reduce-overhead", fullgraph=True))
                        log.info(f"[Engine] H100 Optimization: {arch} Transformer Quantized + Compiled.")
              except Exception as e:
                   log.warning(f"[Engine] Optimization failed for {arch}: {e}")

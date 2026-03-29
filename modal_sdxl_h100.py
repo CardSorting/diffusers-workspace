@@ -79,6 +79,7 @@ def migrate_model_file(filename: str):
     network_file_systems={"/mnt/nfs": model_nfs},
     volumes={"/mnt/vol": model_volume},
     scaledown_window=300,
+    startup_timeout=600,
 )
 class OmniInferenceH100:
     @modal.enter()
