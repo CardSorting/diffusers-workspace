@@ -7,10 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 
 # Import common logic
-from common import sdxl_common, models
+from common import engine, models
 
 # Configuration and Image Build
-image = sdxl_common.build_image()
+image = engine.build_image()
 
 app = modal.App("sdxl-multi-model-h100")
 
@@ -20,7 +20,7 @@ model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missin
 jobs = modal.Dict.from_name("sdxl-jobs", create_if_missing=True)
 
 # Define FastAPI app
-web_app = FastAPI(title="SDXL Multi-Model H100", description="Async Image Generation API (H100) - Ultra 3.1.0")
+web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-7]")
 web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @web_app.get("/ping")
@@ -62,7 +62,7 @@ def migrate_model_file(filename: str):
     if os.path.exists(lock):
         try:
             with open(lock, "r") as f:
-                if time.time() - float(f.read().strip()) < sdxl_common.LOCK_TIMEOUT: return
+                if time.time() - float(f.read().strip()) < engine.LOCK_TIMEOUT: return
         except Exception: pass
     try:
         with open(lock, "w") as f: f.write(str(time.time()))
@@ -72,14 +72,19 @@ def migrate_model_file(filename: str):
     finally:
         if os.path.exists(lock): os.remove(lock)
 
-@app.cls(gpu="H100", image=image, volumes={"/vol": model_volume}, network_file_systems={"/nfs": model_nfs}, timeout=600)
-class Model:
+@app.cls(
+    gpu="H100",
+    image=image,
+    network_file_systems={"/mnt/nfs": model_nfs},
+    volumes={"/mnt/vol": model_volume},
+    container_idle_timeout=300,
+)
+class OmniInferenceH100:
     @modal.enter()
-    def setup_engine(self):
-        import torch
-        os.makedirs("/vol/jobs", exist_ok=True)
-        self.engine = sdxl_common.SDXLEngine(model_volume=model_volume, semaphore_limit=6)
-        self.engine._load_model_pipeline(sdxl_common.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
+    def setup(self):
+        # Phase 7: OmniEngine Initialization
+        self.engine = engine.OmniEngine(model_volume, semaphore_limit=4)
+        self.engine._load_model_pipeline(engine.DEFAULT_MODEL, defer_gpu_move=True, enable_h100_optimizations=True)
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput):
@@ -92,6 +97,7 @@ class Model:
                 cfg=input_data.cfg, scheduler=input_data.scheduler, 
                 width=input_data.width or 1024, height=input_data.height or 1024,
                 pag_scale=input_data.pag_scale,
+                sag_scale=input_data.sag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
             with open(f"/vol/jobs/{job_id}.png", "wb") as f: f.write(image_bytes)

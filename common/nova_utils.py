@@ -167,23 +167,64 @@ def detect_heuristics(prompt: str) -> dict:
         ),
         "has_text": has_any(["text", "sign", "logo", "words", "letters", "font"]),
         "is_scenery_mode": has_any(["no humans", "scenery", "landscape", "environment"]) and not is_character,
-        "is_short": len(p.split(",")) < 3 and len(p.split(" ")) < 7
+        "is_short": len(p.split(",")) < 3 and len(p.split(" ")) < 7,
+        "is_video_motion": has_any(["motion", "zoom", "panning", "flying", "walking", "moving", "drone shot"]),
+        "is_minimalist": len(p.strip().split()) <= 2 # Only 1 or 2 words total
     }
+
+def agentic_dreamer(prompt: str, h: dict, arch: str) -> str:
+    """Phase 8 Agentic Evolution: Autonomously expand minimalist prompts."""
+    # 2026-era heuristic "dreaming" expansion
+    themes = {
+        "cat": "majestic feline with intricate fur, glowing eyes, cinematic lighting, masterpiece",
+        "girl": "beautiful aesthetic character, detailed facial features, expressive eyes, elegant attire, soft cinematic lighting",
+        "boy": "handsome aesthetic character, detailed features, expressive eyes, modern fashion, dynamic lighting",
+        "landscape": "breathtaking wide vista, atmospheric perspective, epic scale, hyper-detailed environment, 8k resolution",
+        "cyberpunk": "neon-drenched rain-slicked city streets, futuristic technology, cybernetic enhancements, volumetric fog",
+        "anime": "high-quality japanese animation style, vibrant colors, expressive lineart, cel-shaded depth, iconic aesthetic",
+        "horror": "bone-chilling atmosphere, eerie shadows, supernatural presence, unsettling environment, dark cinematic feel",
+        "scifi": "futuristic spacecraft, interstellar travel, advanced alien technology, cosmic nebula background, sharp focus"
+    }
+    
+    dreamed_subject = prompt
+    for key, expansion in themes.items():
+        if key in prompt.lower():
+            dreamed_subject = expansion
+            break
+            
+    if arch == "sdxl":
+        # Tag-based dreaming
+        return f"{dreamed_subject}, highly detailed, flagship quality, sharp focus, 8k, best quality"
+    else:
+        # Prose-based dreaming (Flux/SD3/Video)
+        return f"A high-fidelity, professional-grade visual of {dreamed_subject}, captured with cinematic precision and stunning artistic detail."
+
+from .config import MODELS_CONFIG
 
 def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: str) -> dict:
     """
-    Hyper-Advanced prompt processing with conflict resolution and deep heuristics.
+    Hyper-Advanced prompt processing with Modality-Aware Heuristics.
+    Phase 7: Omni-Modal Support (Image + Video).
     """
     norm_prompt = normalize_prompt(user_prompt)
     norm_user_neg = normalize_prompt(user_negative_prompt)
     
+    m_config = MODELS_CONFIG.get(model_name, {"arch": "sdxl", "modality": "image"})
+    arch = m_config["arch"]
+    modality = m_config["modality"]
+    
     h = detect_heuristics(norm_prompt)
     
-    # 0. Smart Enhancers (Pre-Inject)
-    # Automatically boost valid, but short/weak prompts
+    # 0. Phase 8: Agentic Dreaming
     effective_prompt = norm_prompt
-    if h["is_short"] and "quality" not in norm_prompt and "masterpiece" not in norm_prompt:
-        effective_prompt = f"{norm_prompt}, {TURBO_BOOSTER}"
+    if h["is_minimalist"]:
+        effective_prompt = agentic_dreamer(norm_prompt, h, arch)
+    elif arch == "sdxl":
+        if h["is_short"] and "quality" not in norm_prompt and "masterpiece" not in norm_prompt:
+            effective_prompt = f"{norm_prompt}, {TURBO_BOOSTER}"
+    elif arch in ["flux", "sd3", "cog", "ltx"]:
+        if h["is_short"]:
+             effective_prompt = f"a high-quality, professional-grade visual of {norm_prompt}, detailed, flagship quality"
 
     # 1. Base Strategy
     neg_parts = []

@@ -7,10 +7,10 @@ from fastapi import FastAPI, Response, HTTPException
 from fastapi.responses import HTMLResponse
 
 # Import common logic
-from common import sdxl_common, models
+from common import engine, models
 
 # Configuration and Image Build
-image = sdxl_common.build_image()
+image = engine.build_image()
 
 app = modal.App("sdxl-multi-model-a10g")
 
@@ -114,6 +114,7 @@ class Model:
                 width=input_data.width, 
                 height=input_data.height,
                 pag_scale=input_data.pag_scale,
+                sag_scale=input_data.sag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
             
@@ -153,10 +154,10 @@ class Model:
     @modal.asgi_app()
     def web(self):
         """Web App for A100 Async API."""
-        web_app = FastAPI(title="SDXL Multi-Model A10G", description="Async Image Generation API (A10G) - Ultra 3.1.0")
+        web_app = FastAPI(title="Omni-Modal Multi-Model A10G", description="Unified Image + Video Async API [PHASE-7]")
         
         @web_app.get("/health")
-        async def health(): return {"status": "healthy", "version": "3.1.0-ultra"}
+        async def health(): return {"status": "healthy", "version": "3.4.0-ultra"}
             
         @web_app.post("/generate", status_code=202)
         async def generate_job(input_data: models.JobInput):

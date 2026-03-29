@@ -1,7 +1,6 @@
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Literal
-
-DEFAULT_MODEL = "wai-illustrious"
+from .config import DEFAULT_MODEL
 
 class InferenceParams(BaseModel):
     prompt: str = Field(..., min_length=1)
@@ -28,6 +27,7 @@ class InferenceParams(BaseModel):
     width: Optional[int] = Field(None, ge=512, le=2048)
     height: Optional[int] = Field(None, ge=512, le=2048)
     pag_scale: float = Field(3.0, ge=0.0, le=10.0)
+    sag_scale: float = Field(0.75, ge=0.0, le=10.0)
 
     @field_validator("width", "height", mode="after")
     @classmethod
