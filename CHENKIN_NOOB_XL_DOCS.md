@@ -1,6 +1,6 @@
 # ChenkinNoob-XL-V0.5 Endpoint Documentation
 
-This document provides specialized usage instructions for the **`chenkin-noob-xl`** model, a high-performance Stable Diffusion XL model utilizing **Rectified Flow (RF)** for superior output quality.
+This document provides stable usage instructions for the **`chenkin-noob-xl`** model, utilizing the **Euler a** sampler with **VAE float32 stabilization**.
 
 ## Quick Reference
 
@@ -8,7 +8,7 @@ This document provides specialized usage instructions for the **`chenkin-noob-xl
 | :--- | :--- |
 | **Model ID** | `chenkin-noob-xl` |
 | **Weights File** | `ChenkinNoob-XL-V0.5.safetensors` |
-| **Architecture** | SDXL (Rectified Flow) |
+| **Architecture** | SDXL (Stable VAE Mode) |
 | **Status** | ![Active](https://img.shields.io/badge/Status-Active-brightgreen) |
 
 ## API Endpoints
@@ -20,14 +20,15 @@ This document provides specialized usage instructions for the **`chenkin-noob-xl
 
 ---
 
-## Optimized Parameters
+## Optimized Parameters (Stable Baseline)
 
-The system automatically applies these optimized defaults if not manually specified:
+The system automatically applies these optimized defaults to ensure structural integrity and prevent black image artifacts on H100 hardware:
 
-*   **Scheduler**: `Euler a` (Recommended for V0.5)
-*   **CFG Scale**: `5.5` (Optimal range 5.0 - 6.0)
-*   **Steps**: `28` (Optimal balance of speed and quality)
-*   **Hires-Fix**: `False` (Disabled by default)
+*   **Sampler**: `Euler a`
+*   **CFG Scale**: `5.5`
+*   **Steps**: `28`
+*   **Precision**: `bf16` (Model) / `fp32` (VAE)
+*   **Hires-Fix**: `False`
 
 ---
 
@@ -39,60 +40,18 @@ The system automatically applies these optimized defaults if not manually specif
 curl -X POST "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run/generate" \
      -H "Content-Type: application/json" \
      -d '{
-       "prompt": "1girl, solo, cinematic lighting, masterpiece, high quality, anime style",
+       "prompt": "1girl, solo, cinematic lighting, masterpiece, best quality, anime style",
        "model": "chenkin-noob-xl",
-       "aspect_ratio": "16:9"
+       "aspect_ratio": "1:1"
      }'
-```
-
-### 2. Python (Polling Implementation)
-
-```python
-import requests
-import time
-
-BASE_URL = "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run"
-
-def generate_chenkin(prompt):
-    # Submit Job
-    resp = requests.post(f"{BASE_URL}/generate", json={
-        "prompt": prompt,
-        "model": "chenkin-noob-xl",
-        "steps": 28,
-        "cfg": 5.5,
-        "scheduler": "Euler a"
-    })
-    job_id = resp.json()["job_id"]
-    print(f"Job Initialized: {job_id}")
-
-    # Poll Result
-    while True:
-        status_resp = requests.get(f"{BASE_URL}/result/{job_id}")
-        
-        if status_resp.headers.get("content-type") == "image/png":
-            with open("chenkin_output.png", "wb") as f:
-                f.write(status_resp.content)
-            print("Successfully saved to chenkin_output.png")
-            break
-            
-        data = status_resp.json()
-        if data["status"] == "failed":
-            print(f"Generation Failed: {data.get('error')}")
-            break
-        
-        print(f"Status: {data['status']}...")
-        time.sleep(2)
-
-if __name__ == "__main__":
-    generate_chenkin("Cybernetic forest with glowing flora, synthwave colors")
 ```
 
 ---
 
-## Technical Notes
+## Technical Stability Notes
 
 > [!TIP]
-> **Rectified Flow Advantage**: This model typically requires fewer steps than standard SDXL models to achieve high fidelity. While `25` steps is recommended, you can experiment with as low as `15` steps for rapid prototyping.
+> **VAE Stability Fix**: We have implemented a structural fix that forces the VAE decoder to run in `float32`. This resolves the "Black Image" or "NaN" issue commonly encountered when running SDXL models in half-precision on H100 tiers.
 
 > [!IMPORTANT]
-> Always ensure the `scheduler` is set to `FlowMatchEuler` if you are overriding defaults manually. Other schedulers may produce noise or distorted images with this specific model architecture.
+> **Rollback Confirmation**: This deployment represents a full structural rollback of previous audit attempts. It returns the pipeline to its cleanest, most stable form while maintaining the V0.5 technical weights.

@@ -54,25 +54,25 @@ class Model:
         self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
         # Expanded Warmup Cycle: ALTERNATE SPEED PATH (SDPA Optimized)
-        log.info("[H100] Starting ALTERNATE SPEED Warmup Cycle...")
-        log.info("[H100] NOTE: This uses high-performance SDPA backends (No torch.compile).")
-        total_start = time.time()
-        warmup_configs = [
-            (1024, 1024), # 1:1
-            (1344, 768),  # 16:9
-            (768, 1344)   # 9:16
-        ]
-        for w, h in warmup_configs:
-            try:
-                engine.log_resource_usage(f"Warmup-{w}x{h}-Start")
-                log.info(f"[H100] Warming up {w}x{h}...")
-                w_start = time.time()
-                self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
-                log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
-                engine.log_resource_usage(f"Warmup-{w}x{h}-End")
-            except Exception as e:
-                log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
-        log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
+        # log.info("[H100] Starting ALTERNATE SPEED Warmup Cycle...")
+        # log.info("[H100] NOTE: This uses high-performance SDPA backends (No torch.compile).")
+        # total_start = time.time()
+        # warmup_configs = [
+        #     (1024, 1024), # 1:1
+        #     (1344, 768),  # 16:9
+        #     (768, 1344)   # 9:16
+        # ]
+        # for w, h in warmup_configs:
+        #     try:
+        #         engine.log_resource_usage(f"Warmup-{w}x{h}-Start")
+        #         log.info(f"[H100] Warming up {w}x{h}...")
+        #         w_start = time.time()
+        #         self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
+        #         log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
+        #         engine.log_resource_usage(f"Warmup-{w}x{h}-End")
+        #     except Exception as e:
+        #         log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
+        # log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput, **kwargs):

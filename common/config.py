@@ -15,7 +15,7 @@ MODELS_CONFIG = {
     "rin-anime-popcute": {"file": "rinAnimepopcute_v30.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "crystal-cuteness": {"file": "CrystalCuteness.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "veretoon-v10": {"file": "veretoon_v10.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "chenkin-noob-xl": {"file": "ChenkinNoob-XL-V0.5.safetensors", "arch": "sdxl", "modality": "image", "precision": "bf16", "scheduler": "Euler a"},
+    "chenkin-noob-xl": {"file": "ChenkinNoob-XL-V0.5.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16", "scheduler": "Euler a"},
     "nova-3d-cg-xl": {"file": "nova3DCGXL_ilV80.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     
     # Hyper-Distilled Models (Phase 8 Real-Time)

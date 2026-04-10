@@ -28,7 +28,7 @@ def build_image(python_version="3.12", common_dir=None):
         .env({
             "TORCH_CUDNN_V8_API_ENABLED": "1", 
             "PYTHONPATH": "/root:/root/common",
-            "REFRESH_TAG": "2026-04-01-omni-p11-stable-opt-v1",
+            "REFRESH_TAG": "2026-04-10-rollback-v2",
             "TORCHINDUCTOR_FX_GRAPH_CACHE": "1",
             "TORCHINDUCTOR_CACHE_DIR": "/tmp/inductor_cache",
             "TRITON_NUM_STAGES": "1",
@@ -121,12 +121,10 @@ class OmniEngine:
         """Safely truncates prompt to specified length using pipeline tokenizers."""
         if not self.pipe or not prompt: return prompt
         
-        # Check for multiple tokenizers (SDXL) or single (SD/Flux/etc)
         tokenizer = getattr(self.pipe, "tokenizer", None)
         if not tokenizer: return prompt
         
         try:
-            # Suppress transformers verbose warning during explicit truncation
             tokens = tokenizer.encode(prompt, add_special_tokens=False, verbose=False)
             if len(tokens) > max_length:
                 log.warning(f"[Engine] Prompt too long ({len(tokens)} tokens), truncating to {max_length} to avoid indexing errors.")
@@ -140,14 +138,13 @@ class OmniEngine:
         if enable_h100_optimizations is None:
             enable_h100_optimizations = self.h100_optimizations
         
-        log.info(">>> OMNI ENGINE VERSION 4.1 (STABLE OPTIMIZED) <<<")
+        log.info(">>> OMNI ENGINE VERSION 5.2 (STABLE DTYPE HARDENING) <<<")
         gc.collect()
         torch.cuda.empty_cache()
         
-        # Ultra-Modernization: Enable TF32, FlashAttention, and CUDNN Benchmark
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-        torch.backends.cudnn.benchmark = True # Auto-select fastest kernels
+        torch.backends.cudnn.benchmark = True 
         torch.backends.cuda.enable_flash_sdp(True)
         torch.backends.cuda.enable_mem_efficient_sdp(True)
         torch.backends.cuda.enable_math_sdp(True)
@@ -172,10 +169,11 @@ class OmniEngine:
 
         arch = config["arch"]
         modality = config["modality"]
-        dtype = torch.bfloat16 if (config["precision"] == "bf16" or enable_h100_optimizations) else torch.float16
+        target_dtype = torch.bfloat16 if (config["precision"] == "bf16" or enable_h100_optimizations) else torch.float16
+        self.torch_dtype = target_dtype
 
         if self.pipe is not None:
-            log.info(f"Evicting current model '{self.current_model}' (Arch: {self.current_arch}, Modality: {self.current_modality})...")
+            log.info(f"Evicting current model '{self.current_model}' (Arch: {self.current_arch})...")
             self.pipe.to("cpu")
             self.loaded_models[self.current_model] = (self.pipe, self.current_arch, self.current_modality)
             self.pipe = None
@@ -189,52 +187,39 @@ class OmniEngine:
              self.current_model = model_name
              return "CACHE"
 
-        log.info(f"Loading {model_name} (Arch: {arch}, Modality: {modality}, DType: {dtype})...")
+        log.info(f"Loading {model_name} (Arch: {arch}, Modality: {modality}, DType: {self.torch_dtype})...")
         pipe_cls = self._get_pipeline_class(arch, modality)
         
-        # Phase 4 & 6 & 7: Optimized Loading with modality detection
-        log.info(f"Loading checkpoint from: {load_path}")
         try:
              self.pipe = pipe_cls.from_single_file(
                  load_path,
-                 torch_dtype=dtype,
+                 torch_dtype=self.torch_dtype,
                  use_safetensors=True,
-                 mmap=False # Disable mmap for better compatibility with Network Volumes
+                 mmap=False
              )
         except Exception as e:
              log.error(f"Failed to load from single file: {e}. Attempting pretrained fallback...")
-             self.pipe = pipe_cls.from_pretrained(load_path, torch_dtype=dtype)
+             self.pipe = pipe_cls.from_pretrained(load_path, torch_dtype=self.torch_dtype)
         
+        # Phase 11 Hardening: Ensure all sub-components match the target dtype
+        # This prevents "bias type (float) vs input type (bf16)" mismatches.
+        for name, component in self.pipe.components.items():
+            if hasattr(component, "to") and isinstance(component, torch.nn.Module):
+                component.to(dtype=self.torch_dtype)
+
         if modality == "video":
-             # Phase 7: Video-scale VRAM Management
-             log.info("[Phase 7] Enabling Sequential Offload and Tiled VAE for Video modality...")
              self.pipe.enable_sequential_cpu_offload()
              self.pipe.enable_vae_tiling()
         else:
              self.pipe.to("cuda")
 
-        # Phase 10 & 11: Hardware Optimizations with Channels Last
         if self.current_modality != "video":
              self.pipe.to(memory_format=torch.channels_last)
 
         if arch == "sdxl":
              self.pipe.enable_freeu(**FREEU_CONFIG)
-             # PAG/SAG are deprecated or moved in 0.37.1. 
-             # To enable PAG, use StableDiffusionXLPAGPipeline or AutoPipeline.from_pipe(pipe, enable_pag=True)
-             # self.pipe.enable_pag() 
-             # self.pipe.enable_sag()
              if enable_h100_optimizations:
-                 try:
-                      # Re-introducing Alternate Speed Path (No torch.compile, No torchao)
-                      log.info(">>> ALTERNATE PATH TO SPEED (SDPA Backend) <<<")
-                      log_resource_usage("Pre-Optimization")
-                      
-                      # Note: torch.compile removed to avoid sm_90 instability and 5-min warmup
-                      log.info("[Engine] H100 Optimization: Using High-Performance SDPA Backends (AOT Optimized).")
-                           
-                      log_resource_usage("Post-Optimization")
-                 except Exception as e:
-                      log.warning(f"[Engine] Optimization failed: {e}. Falling back to Eager.")
+                  log.info("[Engine] H100 Optimization: Using SDPA Backend.")
 
         self.current_model = model_name
         self.current_arch = arch
@@ -243,32 +228,25 @@ class OmniEngine:
         return "DISK"
 
     def generate(self, prompt: str, model_name: str = DEFAULT_MODEL, **kwargs) -> Union[bytes, list]:
-        """Omni-Modal Inference Entry Point. Phase 8: Real-Time Instant Mode."""
+        """Omni-Modal Inference Entry Point."""
         from .nova_utils import get_model_config
         
         m_config = MODELS_CONFIG.get(model_name, {"arch": "sdxl", "modality": "image"})
         arch = m_config["arch"]
-        is_distilled = m_config.get("is_distilled", False)
-        guidance_distilled = m_config.get("guidance_distilled", False)
         
         heuristics = get_model_config(model_name, prompt, kwargs.get("negative_prompt", ""))
-        
-        # Phase 8: Select optimal sampler preset
-        preset_key = f"{arch}_distilled" if is_distilled and f"{arch}_distilled" in DEFAULT_SAMPLER_CONFIG else arch
-        sampler_preset = DEFAULT_SAMPLER_CONFIG.get(preset_key, DEFAULT_SAMPLER_CONFIG.get(m_config["modality"], {}))
         
         with self.lock:
             if self.current_model != model_name:
                 self._load_model_pipeline(model_name, enable_h100_optimizations=self.h100_optimizations)
 
-            log.info(f"[Inference] Executing | Arch: {self.current_arch} | InstantMode: {is_distilled}")
+            log.info(f"[Inference] Executing | Model: {model_name} | Arch: {self.current_arch}")
             
             if self.current_modality == "video":
-                # Video Path (Phase 9 Dynamic)
                 output = self.pipe(
                     prompt=heuristics["prompt"],
                     negative_prompt=heuristics["negative_prompt"],
-                    num_frames=kwargs.get("num_frames", sampler_preset.get("num_frames", 24)),
+                    num_frames=kwargs.get("num_frames", 24),
                     num_inference_steps=kwargs.get("steps", heuristics["steps"]),
                     guidance_scale=kwargs.get("cfg", heuristics["cfg"]),
                     width=kwargs.get("width", 720),
@@ -276,23 +254,19 @@ class OmniEngine:
                 )
                 return output.frames
             else:
-                # Image Path (Phase 9 Dynamic)
-                # If guidance_distilled, we usually use cfg=1.0, which should be returned by heuristics["cfg"]
                 effective_cfg = kwargs.get("cfg", heuristics["cfg"])
                 effective_steps = kwargs.get("steps", heuristics["steps"])
                 
-                # Truncate prompts to avoid indexing errors with long quality boosters
                 final_prompt = self._truncate_prompt(heuristics["prompt"])
                 final_neg = self._truncate_prompt(heuristics["negative_prompt"])
                 
                 output = self.pipe(
                     prompt=final_prompt,
-                    negative_prompt=final_neg if (self.current_arch != "flux" and not guidance_distilled) else None,
+                    negative_prompt=final_neg if self.current_arch != "flux" else None,
                     num_inference_steps=effective_steps,
                     guidance_scale=effective_cfg,
                     width=kwargs.get("width", 1024),
-                    height=kwargs.get("height", 1024),
-                    **{k: v for k, v in kwargs.items() if k in ["pag_scale", "sag_scale"]}
+                    height=kwargs.get("height", 1024)
                 )
                 
                 img_byte_arr = io.BytesIO()

@@ -381,11 +381,11 @@ def get_model_config(model_name: str, user_prompt: str, user_negative_prompt: st
         config["negative_prompt"] = normalize_prompt(f"{final_negative}, worst detail, sketch")
     elif model_name == "chenkin-noob-xl":
         config["hires_fix"] = False
-        config["cfg"] = 5.5
+        config["cfg"] = 4.0
         config["steps"] = 28
         config["scheduler"] = "Euler a"
-        config["prompt"] = normalize_prompt(f"{effective_prompt}, masterpiece, best quality, newest, high resolution, aesthetic, excellent, year 2026")
-        config["negative_prompt"] = normalize_prompt(f"{final_negative}, nsfw, worst quality, old, early, low quality, lowres, signature, username, logo, bad hands, mutated hands")
+        config["prompt"] = normalize_prompt(f"{effective_prompt}, masterpiece, best quality")
+        config["negative_prompt"] = normalize_prompt(f"{final_negative}, nsfw, worst quality, low quality, lowres")
     elif model_name == "nova-3d-cg-xl":
         config["hires_fix"] = True
         config["cfg"] = 7.0

@@ -89,23 +89,23 @@ class Model:
         self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
         # Expanded Warmup Cycle: Multi-Aspect Ratio (AOT Optimized)
-        log.info("[A10G] Starting ALTERNATE SPEED Warmup Cycle...")
-        total_start = time.time()
-        warmup_configs = [
-            (1024, 1024), # 1:1
-            (1344, 768),  # 16:9
-            (768, 1344)   # 9:16
-        ]
-        for w, h in warmup_configs:
-            try:
-                log.info(f"[A10G] Warming up {w}x{h}...")
-                w_start = time.time()
-                self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
-                log.info(f"[A10G] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
-            except Exception as e:
-                log.warning(f"[A10G] Warmup failed for {w}x{h}: {e}")
+        # log.info("[A10G] Starting ALTERNATE SPEED Warmup Cycle...")
+        # total_start = time.time()
+        # warmup_configs = [
+        #     (1024, 1024), # 1:1
+        #     (1344, 768),  # 16:9
+        #     (768, 1344)   # 9:16
+        # ]
+        # for w, h in warmup_configs:
+        #     try:
+        #         log.info(f"[A10G] Warming up {w}x{h}...")
+        #         w_start = time.time()
+        #         self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
+        #         log.info(f"[A10G] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
+        #     except Exception as e:
+        #         log.warning(f"[A10G] Warmup failed for {w}x{h}: {e}")
         
-        log.info(f"[A10G] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
+        # log.info(f"[A10G] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
         engine.log_resource_usage("Container-Startup")
 
     @modal.method()
