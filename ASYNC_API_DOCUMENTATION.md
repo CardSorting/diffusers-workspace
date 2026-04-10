@@ -28,7 +28,7 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 | `rin-anime-popcute` | `rinAnimepopcute_v30.safetensors` |
 | `crystal-cuteness` | `CrystalCuteness.safetensors` |
 | `veretoon-v10` | `veretoon_v10.safetensors` |
-| `chenkin-noob-xl` | `ChenkinNoob-XL-v0.2-Rectified-Flow.safetensors` |
+| `chenkin-noob-xl` | `ChenkinNoob-XL-V0.5.safetensors` |
 | `nova-3d-cg-xl` | `nova3DCGXL_ilV80.safetensors` |
 
 ---

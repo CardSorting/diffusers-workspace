@@ -20,41 +20,6 @@ model_volume = modal.Volume.from_name("sdxl-model-volume", create_if_missing=Tru
 model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missing=True)
 jobs = modal.Dict.from_name("sdxl-jobs", create_if_missing=True)
 
-# Define FastAPI app
-web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-10-ULTRA]")
-web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
-
-@web_app.get("/ping")
-async def ping(): return "pong"
-
-@web_app.get("/", response_class=HTMLResponse)
-async def status_page():
-    return f"<html><body><h1>SDXL H100 Service</h1><p>Status: Online</p></body></html>"
-
-@web_app.post("/generate")
-async def generate_async(item: models.JobInput):
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {"status": "queued", "updated_at": time.time(), "job_id": job_id}
-    Model().process_job.spawn(job_id, item)
-    return models.JobSubmitResponse(job_id=job_id, status="queued")
-
-@web_app.get("/result/{job_id}")
-@web_app.get("/jobs/{job_id}")
-async def get_job_result(job_id: str):
-    job_data = jobs.get(job_id)
-    if not job_data: raise HTTPException(status_code=404)
-    if job_data["status"] == "completed":
-        try:
-            # Try to reload, but don't fail if there are open files
-            try:
-                model_volume.reload()
-            except RuntimeError:
-                pass  # Continue without reload - file may already be visible
-            with open(f"/mnt/vol/{job_id}.png", "rb") as f:
-                return Response(content=f.read(), media_type="image/png")
-        except FileNotFoundError: return JSONResponse(content=job_data)
-    return JSONResponse(content=job_data)
-
 @app.function(image=image, network_file_systems={"/mnt/nfs": model_nfs}, volumes={"/mnt/vol": model_volume}, timeout=1800)
 def migrate_model_file(filename: str):
     import shutil
@@ -81,7 +46,7 @@ def migrate_model_file(filename: str):
     scaledown_window=300,
     startup_timeout=1200,
 )
-class OmniInferenceH100:
+class Model:
     @modal.enter()
     def setup(self):
         # Phase 11: OmniEngine Initialization (STABLE OPTIMIZED)
@@ -131,7 +96,40 @@ class OmniInferenceH100:
             jobs[job_id] = {"status": "failed", "error": str(e), "updated_at": time.time(), "job_id": job_id}
 
     @modal.asgi_app()
-    def web(self): return web_app
+    def web(self):
+        web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-10-ULTRA]")
+        web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+        @web_app.get("/ping")
+        async def ping(): return "pong"
+
+        @web_app.get("/", response_class=HTMLResponse)
+        async def status_page():
+            return f"<html><body><h1>SDXL H100 Service</h1><p>Status: Online</p></body></html>"
+
+        @web_app.post("/generate")
+        async def generate_async(item: models.JobInput):
+            job_id = str(uuid.uuid4())
+            jobs[job_id] = {"status": "queued", "updated_at": time.time(), "job_id": job_id}
+            self.process_job.spawn(job_id, item)
+            return models.JobSubmitResponse(job_id=job_id, status="queued")
+
+        @web_app.get("/result/{job_id}")
+        @web_app.get("/jobs/{job_id}")
+        async def get_job_result(job_id: str):
+            job_data = jobs.get(job_id)
+            if not job_data: raise HTTPException(status_code=404)
+            if job_data["status"] == "completed":
+                try:
+                    try:
+                        model_volume.reload()
+                    except RuntimeError: pass
+                    with open(f"/mnt/vol/{job_id}.png", "rb") as f:
+                        return Response(content=f.read(), media_type="image/png")
+                except FileNotFoundError: return JSONResponse(content=job_data)
+            return JSONResponse(content=job_data)
+            
+        return web_app
 
 @app.local_entrypoint()
 def sync():
