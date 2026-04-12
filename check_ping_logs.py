@@ -1,6 +1,6 @@
 import requests
 
-BASE = "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run"
+BASE = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
 
 print("Checking /ping...")
 try:

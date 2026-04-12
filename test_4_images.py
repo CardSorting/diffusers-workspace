@@ -3,7 +3,7 @@ import time
 import sys
 import threading
 
-ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run"
+ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
 
 TEST_CASES = [
     {"name": "turbo_cat", "prompt": "a cat", "model": "swijtspot-no1"}, # Tests Turbo Booster (General Path)

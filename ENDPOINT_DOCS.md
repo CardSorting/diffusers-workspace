@@ -3,12 +3,11 @@
 ## Overview
 This service hosts Stable Diffusion XL models on Modal, accessible via a public HTTP Web Endpoint.
 
-## Base URLs
+## Base URL
 
 | Tier | Description | Base URL |
 |------|-------------|----------|
-| **A10G** | Standard Performance | `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run` |
-| **H100** | High Performance | `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run` |
+| **A100** | High Performance (Balanced Cost) | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
 
 ## Usage
 
@@ -16,8 +15,7 @@ This service hosts Stable Diffusion XL models on Modal, accessible via a public 
 
 You can call the endpoint directly using HTTP GET requests.
 
-**A10G:** `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run`
-**H100:** `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run`
+**A100:** `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run`
 
 #### Parameters (Query String)
 
@@ -35,15 +33,14 @@ You can call the endpoint directly using HTTP GET requests.
 > **Note:** The `"chenkin-noob-xl"` model is specialized for Rectified Flow (RF). It defaults to `FlowMatchEuler` scheduler, `steps=25`, and `cfg=4.0` for optimal quality. Standard High-Res fix is disabled by default for this model.
 > **Note:** The `"nova-3d-cg-xl"` model is optimized for 3D/CGI aesthetics. It enables High-Res Fix by default and adds 3D-specific quality enhancers to the prompt.
 
-#### Example: API Request (A10G)
+#### Example: API Request (A100)
 ```bash
-curl -o output.png "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run?prompt=cyberpunk%20cat&model=wai-illustrious&steps=30"
+curl -o output.png "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/generate?prompt=cyberpunk%20cat&model=wai-illustrious&steps=30"
 ```
 
 #### Swagger UI
 Interactive API documentation (Swagger UI):
-- **A10G**: `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run/docs`
-- **H100**: `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run/docs`
+- **A100**: `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/docs`
 
 ---
 
@@ -54,13 +51,16 @@ Alternatively, you can still use the Modal Python client for internal usage.
 import modal
 
 def generate_image():
-    Model = modal.Cls.lookup("sdxl-multi-model", "Model")
-    image_bytes = Model().run_inference.remote(
-        prompt="A photo of a cyberpunk city",
-        scheduler="DPM++ 2M Karras",
-        steps=30,
-        cfg=7.0
+    Model = modal.Cls.lookup("sdxl-multi-model-a100", "OmniInferenceA100")
+    image_bytes = Model().process_job.remote(
+        job_id="test-job",
+        input_data={
+            "prompt": "A photo of a cyberpunk city",
+            "model": "wai-illustrious",
+            "steps": 30
+        }
     )
     with open("output_rpc.png", "wb") as f:
         f.write(image_bytes)
 ```
+

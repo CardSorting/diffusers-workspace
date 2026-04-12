@@ -13,12 +13,12 @@ from common.logger import log
 # Configuration and Image Build
 image = engine.build_image()
 
-app = modal.App("sdxl-multi-model-h100")
+app = modal.App("sdxl-multi-model-a100")
 
 # Storage
 model_volume = modal.Volume.from_name("sdxl-model-volume", create_if_missing=True)
 model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missing=True)
-jobs = modal.Dict.from_name("sdxl-jobs", create_if_missing=True)
+jobs = modal.Dict.from_name("a100-jobs", create_if_missing=True)
 
 @app.function(image=image, network_file_systems={"/mnt/nfs": model_nfs}, volumes={"/mnt/vol": model_volume}, timeout=1800)
 def migrate_model_file(filename: str):
@@ -39,40 +39,30 @@ def migrate_model_file(filename: str):
         if os.path.exists(lock): os.remove(lock)
 
 @app.cls(
-    gpu="H100",
+    gpu="A100",
     image=image,
     network_file_systems={"/mnt/nfs": model_nfs},
     volumes={"/mnt/vol": model_volume},
     scaledown_window=300,
     startup_timeout=1200,
+    enable_memory_snapshot=True
 )
-class Model:
+class OmniInferenceA100:
     @modal.enter()
     def setup(self):
+        import torch
+        # Ampere Optimizations: Enable TF32 and SDPA
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
+        
         # Phase 11: OmniEngine Initialization (STABLE OPTIMIZED)
-        self.engine = engine.OmniEngine(model_volume, semaphore_limit=4, h100_optimizations=True)
+        log.info("[A100] Initializing OmniEngine (STABLE OPTIMIZED)...")
+        self.engine = engine.OmniEngine(model_volume, semaphore_limit=2, h100_optimizations=True)
         self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
-        # Expanded Warmup Cycle: ALTERNATE SPEED PATH (SDPA Optimized)
-        # log.info("[H100] Starting ALTERNATE SPEED Warmup Cycle...")
-        # log.info("[H100] NOTE: This uses high-performance SDPA backends (No torch.compile).")
-        # total_start = time.time()
-        # warmup_configs = [
-        #     (1024, 1024), # 1:1
-        #     (1344, 768),  # 16:9
-        #     (768, 1344)   # 9:16
-        # ]
-        # for w, h in warmup_configs:
-        #     try:
-        #         engine.log_resource_usage(f"Warmup-{w}x{h}-Start")
-        #         log.info(f"[H100] Warming up {w}x{h}...")
-        #         w_start = time.time()
-        #         self.engine.generate(prompt="warmup", steps=1, width=w, height=h)
-        #         log.info(f"[H100] Warmup for {w}x{h} took {time.time() - w_start:.2f}s")
-        #         engine.log_resource_usage(f"Warmup-{w}x{h}-End")
-        #     except Exception as e:
-        #         log.warning(f"[H100] Warmup failed for {w}x{h}: {e}")
-        # log.info(f"[H100] Warmup Cycle Complete. Total time: {time.time() - total_start:.2f}s")
+        engine.log_resource_usage("Container-Startup")
 
     @modal.method()
     def process_job(self, job_id: str, input_data: models.JobInput, **kwargs):
@@ -88,16 +78,22 @@ class Model:
                 sag_scale=input_data.sag_scale,
                 migrate_callback=migrate_model_file.spawn
             )
-            with open(f"/mnt/vol/{job_id}.png", "wb") as f: f.write(image_bytes)
+            
+            output_path = f"{job_id}.png"
+            with open(f"/mnt/vol/{output_path}", "wb") as f: f.write(image_bytes)
             model_volume.commit()
+            
             jobs[job_id] = {"status": "completed", "updated_at": time.time(), "job_id": job_id}
             return image_bytes
         except Exception as e:
+            log.error(f"[Worker] Job {job_id} failed: {e}")
+            import traceback
+            traceback.print_exc()
             jobs[job_id] = {"status": "failed", "error": str(e), "updated_at": time.time(), "job_id": job_id}
 
     @modal.asgi_app()
     def web(self):
-        web_app = FastAPI(title="Omni-Modal Multi-Model H100", description="Unified Image + Video Async API [PHASE-10-ULTRA]")
+        web_app = FastAPI(title="Omni-Modal Multi-Model A100", description="Unified Image + Video Async API [PHASE-11-A100]")
         web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
         @web_app.get("/ping")
@@ -105,9 +101,9 @@ class Model:
 
         @web_app.get("/", response_class=HTMLResponse)
         async def status_page():
-            return f"<html><body><h1>SDXL H100 Service</h1><p>Status: Online</p></body></html>"
+            return f"<html><body><h1>SDXL A100 Service</h1><p>Status: Online</p></body></html>"
 
-        @web_app.post("/generate")
+        @web_app.post("/generate", status_code=202)
         async def generate_async(item: models.JobInput):
             job_id = str(uuid.uuid4())
             jobs[job_id] = {"status": "queued", "updated_at": time.time(), "job_id": job_id}

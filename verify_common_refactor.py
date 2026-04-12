@@ -2,14 +2,19 @@ import sys
 import os
 
 print("Checking syntax...")
+# Root directory of the workspace
+ROOT = "/Users/bozoegg/Desktop/diffusers-workspace"
+
 files = [
-    "sdxl_common.py",
-    "modal_sdxl_a10g.py",
-    "modal_sdxl_h100.py"
+    "common/config.py",
+    "common/engine.py",
+    "common/models.py",
+    "common/nova_utils.py",
+    "modal_sdxl_a100.py"
 ]
 
 for filename in files:
-    path = os.path.join("/Users/bozoegg/Desktop/diffusers-model", filename)
+    path = os.path.join(ROOT, filename)
     try:
         with open(path, "r") as f:
             compile(f.read(), filename, "exec")

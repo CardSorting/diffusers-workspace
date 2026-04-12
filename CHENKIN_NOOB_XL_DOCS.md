@@ -1,6 +1,6 @@
 # ChenkinNoob-XL-V0.5 Endpoint Documentation
 
-This document provides stable usage instructions for the **`chenkin-noob-xl`** model, utilizing the **Euler a** sampler with **VAE float32 stabilization**.
+This document provides stable usage instructions for the **`chenkin-noob-xl`** model, restored to its production baseline within the **Omni Engine V5.2**.
 
 ## Quick Reference
 
@@ -8,36 +8,47 @@ This document provides stable usage instructions for the **`chenkin-noob-xl`** m
 | :--- | :--- |
 | **Model ID** | `chenkin-noob-xl` |
 | **Weights File** | `ChenkinNoob-XL-V0.5.safetensors` |
-| **Architecture** | SDXL (Stable VAE Mode) |
+| **Architecture** | SDXL (Hardened Baseline) |
+| **Engine Version** | 5.2 (Stability Hardened) |
 | **Status** | ![Active](https://img.shields.io/badge/Status-Active-brightgreen) |
 
-## API Endpoints
+## API Endpoint
 
 | Tier | Base URL |
 | :--- | :--- |
-| **H100 (Ultra)** | `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run` |
-| **A10G (Standard)** | `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run` |
+| **A100** | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
 
 ---
 
-## Optimized Parameters (Stable Baseline)
+## Optimized Parameters (Hardened Stable)
 
-The system automatically applies these optimized defaults to ensure structural integrity and prevent black image artifacts on H100 hardware:
+The system automatically applies these optimized defaults to ensure structural integrity and prevent the "fried" output artifacts:
 
 *   **Sampler**: `Euler a`
-*   **CFG Scale**: `5.5`
+*   **CFG Scale**: `4.0` (Refined to prevent over-saturation)
 *   **Steps**: `28`
-*   **Precision**: `bf16` (Model) / `fp32` (VAE)
+*   **Precision**: `fp16` (Consistent across all modules)
+*   **Warmup Cycle**: `Disabled` (Immediate job execution)
 *   **Hires-Fix**: `False`
 
 ---
 
-## Usage Examples
+## Technical Stability Notes
 
-### 1. Basic cURL (Async Submission)
+> [!TIP]
+> **DType Consistency Hardening**: Instead of manual type overrides, the Omni Engine now uses a recursive casting loop that ensures all pipeline components, weights, and biases match the target precision (`fp16`). This resolves the `c10::BFloat16` vs `float` mismatch error seen on Modal's high-performance hardware.
+
+> [!IMPORTANT]
+> **Final Structural Rollback**: All experimental features (PAG, SAG, CLIP Skip) have been removed. The pipeline is in its cleanest, most stable form. Quality boosters (like "aesthetic", "year 2026") have also been removed to allow the model's natural aesthetic to shine.
+
+---
+
+## Usage Example
+
+### Basic cURL (Async Submission)
 
 ```bash
-curl -X POST "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run/generate" \
+curl -X POST "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/generate" \
      -H "Content-Type: application/json" \
      -d '{
        "prompt": "1girl, solo, cinematic lighting, masterpiece, best quality, anime style",
@@ -46,12 +57,3 @@ curl -X POST "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run/g
      }'
 ```
 
----
-
-## Technical Stability Notes
-
-> [!TIP]
-> **VAE Stability Fix**: We have implemented a structural fix that forces the VAE decoder to run in `float32`. This resolves the "Black Image" or "NaN" issue commonly encountered when running SDXL models in half-precision on H100 tiers.
-
-> [!IMPORTANT]
-> **Rollback Confirmation**: This deployment represents a full structural rollback of previous audit attempts. It returns the pipeline to its cleanest, most stable form while maintaining the V0.5 technical weights.

@@ -1,13 +1,12 @@
-# Async Image Generation API (A10G & H100)
+# Async Image Generation API (A100)
 
-This API provides high-throughput, fault-tolerant text-to-image generation using an **Asynchronous Job Pattern**. It supports two hardware tiers with identical API signatures.
+This API provides high-throughput, fault-tolerant text-to-image generation using an **Asynchronous Job Pattern**. It utilizes high-performance NVIDIA A100 GPUs.
 
-## Base URLs
+## Base URL
 
 | Tier | Description | Base URL |
 |------|-------------|----------|
-| **A10G** | Standard, Cost-Effective | `https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run` |
-| **H100** | High Performance, Low Latency | `https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run` |
+| **A100** | High Performance, Balanced Cost | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
 
 ---
 
@@ -148,9 +147,8 @@ Returns a simple HTML status page indicating the service is online.
 import requests
 import time
 
-# Choose your tier
-BASE_URL = "https://mariecoderinc--sdxl-multi-model-h100-model-web.modal.run"
-# BASE_URL = "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run"
+# A100 Tier
+BASE_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
 
 def generate_image(prompt):
     # 1. Submit
@@ -187,3 +185,4 @@ def generate_image(prompt):
 if __name__ == "__main__":
     generate_image("A futuristic city on Mars, cinematic lighting")
 ```
+
