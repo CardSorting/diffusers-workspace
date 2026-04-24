@@ -21,7 +21,7 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 | `ani-detox` | `aniDetox_sketchsmith.safetensors` |
 | `animij-v7` | `animij_v7.safetensors` |
 | `swijtspot-no1` | `swijtspot_no1.safetensors` |
-| `wai-illustrious` | `waiIllustriousSDXL_v160.safetensors` (Default) |
+| `wai-illustrious` | `waiIllustriousSDXL_v170.safetensors` (Default) |
 
 | `rin-anime-blend` | `rinAnimeBlendArblend_v30.safetensors` |
 | `rin-anime-popcute` | `rinAnimepopcute_v30.safetensors` |

@@ -1,5 +1,5 @@
 RealESRGAN_x4plus_anime_6B.pth
-waiIllustriousSDXL_v160.safetensors
+waiIllustriousSDXL_v170.safetensors
 miaomiaoHarem_v19.safetensors
 scyraxPastelCore_v121.safetensors
 perfectrsbmixIllustrious_definitivelambda.safetensors

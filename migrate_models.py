@@ -58,7 +58,7 @@ def main():
     # Let's rely on the known list from modal_sdxl.py but verify existence
     KNOWN_FILES = [
         "RealESRGAN_x4plus_anime_6B.pth",
-        "waiIllustriousSDXL_v160.safetensors",
+        "waiIllustriousSDXL_v170.safetensors",
         "scyraxPastelCore_v121.safetensors", 
         "perfectrsbmixIllustrious_definitivelambda.safetensors", 
         "graycolor_v17.safetensors",

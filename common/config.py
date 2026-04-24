@@ -10,7 +10,7 @@ MODELS_CONFIG = {
     "ani-detox": {"file": "aniDetox_sketchsmith.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "animij-v7": {"file": "animij_v7.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "swijtspot-no1": {"file": "swijtspot_no1.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "wai-illustrious": {"file": "waiIllustriousSDXL_v160.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
+    "wai-illustrious": {"file": "waiIllustriousSDXL_v170.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "rin-anime-blend": {"file": "rinAnimeBlendArblend_v30.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "rin-anime-popcute": {"file": "rinAnimepopcute_v30.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "crystal-cuteness": {"file": "CrystalCuteness.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
