@@ -4,28 +4,13 @@ import os
 # Each model now includes distillation flags for hyper-speed inference.
 MODELS_CONFIG = {
     "nova-furry-xl": {"file": "novaFurryXL_ilV140.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "perfect-illustrious": {"file": "perfectrsbmixIllustrious_definitivelambda.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "gray-color": {"file": "graycolor_v17.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "scyrax-pastel": {"file": "scyraxPastelCore_v121.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "ani-detox": {"file": "aniDetox_sketchsmith.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "animij-v7": {"file": "animij_v7.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "swijtspot-no1": {"file": "swijtspot_no1.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "wai-illustrious": {"file": "waiIllustriousSDXL_v170.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "rin-anime-blend": {"file": "rinAnimeBlendArblend_v30.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "rin-anime-popcute": {"file": "rinAnimepopcute_v30.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "crystal-cuteness": {"file": "CrystalCuteness.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
     "veretoon-v10": {"file": "veretoon_v10.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    "chenkin-noob-xl": {"file": "ChenkinNoob-XL-V0.5.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16", "scheduler": "Euler a"},
-    "nova-3d-cg-xl": {"file": "nova3DCGXL_ilV80.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"},
-    
-    # Hyper-Distilled Models (Phase 8 Real-Time)
-    "flux-schnell": {"file": "flux1-schnell.safetensors", "arch": "flux", "modality": "image", "precision": "bf16", "is_distilled": True, "guidance_distilled": True},
-    "sdxl-lightning": {"file": "sdxl_lightning_8step.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16", "is_distilled": True},
-    "hyper-illustrious": {"file": "hyperIllustrious_v1.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16", "is_distilled": True},
-    
-    # Video Modality
-    "cogvideox-5b": {"file": "cogvideox_5b.safetensors", "arch": "cog", "modality": "video", "precision": "bf16"},
-    "ltx-video": {"file": "ltx_video.safetensors", "arch": "ltx", "modality": "video", "precision": "bf16"}
+    "nova-3d-cg-xl": {"file": "nova3DCGXL_ilV80.safetensors", "arch": "sdxl", "modality": "image", "precision": "fp16"}
 }
 
 # Standard Defaults for Phase 9 Architecture

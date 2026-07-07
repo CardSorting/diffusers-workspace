@@ -18,7 +18,6 @@ This API provides high-throughput, fault-tolerant text-to-image generation using
 | `perfect-illustrious` | `perfectrsbmixIllustrious_definitivelambda.safetensors` |
 | `gray-color` | `graycolor_v17.safetensors` |
 | `scyrax-pastel` | `scyraxPastelCore_v121.safetensors` |
-| `ani-detox` | `aniDetox_sketchsmith.safetensors` |
 | `animij-v7` | `animij_v7.safetensors` |
 | `swijtspot-no1` | `swijtspot_no1.safetensors` |
 | `wai-illustrious` | `waiIllustriousSDXL_v170.safetensors` (Default) |
@@ -60,7 +59,7 @@ Spawns a background task on the GPU. Returns immediately with a `job_id`.
 ```json
 {
   "prompt": "1girl, solo, anime style, colorful",
-  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "ani-detox", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute", "crystal-cuteness", "veretoon-v10", "chenkin-noob-xl", "nova-3d-cg-xl"
+  "model": "wai-illustrious", // Options: "nova-furry-xl", "perfect-illustrious", "gray-color", "scyrax-pastel", "animij-v7", "swijtspot-no1", "wai-illustrious", "rin-anime-blend", "rin-anime-popcute", "crystal-cuteness", "veretoon-v10", "chenkin-noob-xl", "nova-3d-cg-xl"
   "steps": 30,              // Default: 30
   "width": 1024,            // Default: 1024
   "height": 1024,           // Default: 1024

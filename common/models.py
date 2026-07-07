@@ -6,24 +6,13 @@ class InferenceParams(BaseModel):
     prompt: str = Field(..., min_length=1)
     model: Literal[
         "nova-furry-xl", 
-        "perfect-illustrious", 
-        "gray-color", 
         "scyrax-pastel", 
-        "ani-detox", 
-        "animij-v7", 
-        "swijtspot-no1", 
         "wai-illustrious",
         "rin-anime-blend",
         "rin-anime-popcute",
         "crystal-cuteness",
         "veretoon-v10",
-        "chenkin-noob-xl",
-        "nova-3d-cg-xl",
-        "flux-schnell",
-        "sdxl-lightning",
-        "hyper-illustrious",
-        "cogvideox-5b",
-        "ltx-video"
+        "nova-3d-cg-xl"
     ] = DEFAULT_MODEL
     negative_prompt: str = ""
     steps: int = Field(30, ge=1, le=100)

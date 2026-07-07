@@ -22,7 +22,7 @@ You can call the endpoint directly using HTTP GET requests.
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `prompt` | `str` | **Required** | The text prompt for image generation. |
-| `model` | `str` | `"wai-illustrious"` | The model to use. Options: `"wai-illustrious"`, `"nova-furry-xl"`, `"perfect-illustrious"`, `"gray-color"`, `"scyrax-pastel"`, `"ani-detox"`, `"animij-v7"`, `"swijtspot-no1"`, `"rin-anime-blend"`, `"rin-anime-popcute"`, `"chenkin-noob-xl"`, `"nova-3d-cg-xl"`. |
+| `model` | `str` | `"wai-illustrious"` | The model to use. Options: `"wai-illustrious"`, `"nova-furry-xl"`, `"perfect-illustrious"`, `"gray-color"`, `"scyrax-pastel"`, `"animij-v7"`, `"swijtspot-no1"`, `"rin-anime-blend"`, `"rin-anime-popcute"`, `"chenkin-noob-xl"`, `"nova-3d-cg-xl"`. |
 | `negative_prompt` | `str` | `""` | Items to exclude from the image. |
 | `steps` | `int` | `30` | Number of inference steps. Recommended: 25-30. |
 | `cfg` | `float` | `7.0` | Guidance scale. Recommended: 5.0-7.0. |

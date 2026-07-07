@@ -60,12 +60,12 @@ def main():
         "RealESRGAN_x4plus_anime_6B.pth",
         "waiIllustriousSDXL_v170.safetensors",
         "scyraxPastelCore_v121.safetensors", 
-        "perfectrsbmixIllustrious_definitivelambda.safetensors", 
-        "graycolor_v17.safetensors",
-        "aniDetox_sketchsmith.safetensors", 
         "novaFurryXL_ilV140.safetensors", 
-        "swijtspot_no1.safetensors", 
-        "animij_v7.safetensors"
+        "rinAnimeBlendArblend_v30.safetensors", 
+        "rinAnimepopcute_v30.safetensors",
+        "CrystalCuteness.safetensors",
+        "veretoon_v10.safetensors",
+        "nova3DCGXL_ilV80.safetensors"
     ]
 
     for filename in KNOWN_FILES:
