@@ -2,7 +2,7 @@ import requests
 import time
 import sys
 
-ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-a10g-model-web.modal.run"
+ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run"
 
 def test_generation():
     print(f"Testing endpoint: {ENDPOINT_URL}")

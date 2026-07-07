@@ -7,7 +7,7 @@ This service hosts Stable Diffusion XL models on Modal, accessible via a public 
 
 | Tier | Description | Base URL |
 |------|-------------|----------|
-| **A100** | High Performance (Balanced Cost) | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
+| **RTX6000** | High Performance (Blackwell 96GB) | `https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run` |
 
 ## Usage
 
@@ -15,7 +15,7 @@ This service hosts Stable Diffusion XL models on Modal, accessible via a public 
 
 You can call the endpoint directly using HTTP GET requests.
 
-**A100:** `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run`
+**RTX6000:** `https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run`
 
 #### Parameters (Query String)
 
@@ -33,14 +33,14 @@ You can call the endpoint directly using HTTP GET requests.
 > **Note:** The `"chenkin-noob-xl"` model is specialized for Rectified Flow (RF). It defaults to `FlowMatchEuler` scheduler, `steps=25`, and `cfg=4.0` for optimal quality. Standard High-Res fix is disabled by default for this model.
 > **Note:** The `"nova-3d-cg-xl"` model is optimized for 3D/CGI aesthetics. It enables High-Res Fix by default and adds 3D-specific quality enhancers to the prompt.
 
-#### Example: API Request (A100)
+#### Example: API Request (RTX6000)
 ```bash
-curl -o output.png "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/generate?prompt=cyberpunk%20cat&model=wai-illustrious&steps=30"
+curl -o output.png "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run/generate?prompt=cyberpunk%20cat&model=wai-illustrious&steps=30"
 ```
 
 #### Swagger UI
 Interactive API documentation (Swagger UI):
-- **A100**: `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/docs`
+- **RTX6000**: `https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run/docs`
 
 ---
 
@@ -51,7 +51,7 @@ Alternatively, you can still use the Modal Python client for internal usage.
 import modal
 
 def generate_image():
-    Model = modal.Cls.lookup("sdxl-multi-model-a100", "OmniInferenceA100")
+    Model = modal.Cls.lookup("sdxl-multi-model-rtx6000", "OmniInferenceRTX6000")
     image_bytes = Model().process_job.remote(
         job_id="test-job",
         input_data={

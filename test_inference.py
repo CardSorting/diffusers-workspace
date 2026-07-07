@@ -2,7 +2,7 @@ import requests
 import os
 import time
 
-BASE_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
+BASE_URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run"
 OUTPUT_DIR = "/Users/bozoegg/.gemini/antigravity/brain/6502e738-ec75-4c4f-a5ad-ee7ce672dc2a"
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, "test_output.png")
 

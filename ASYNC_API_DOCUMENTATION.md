@@ -1,12 +1,12 @@
-# Async Image Generation API (A100)
+# Async Image Generation API (RTX6000)
 
-This API provides high-throughput, fault-tolerant text-to-image generation using an **Asynchronous Job Pattern**. It utilizes high-performance NVIDIA A100 GPUs.
+This API provides high-throughput, fault-tolerant text-to-image generation using an **Asynchronous Job Pattern**. It utilizes high-performance NVIDIA RTX-PRO-6000 GPUs.
 
 ## Base URL
 
 | Tier | Description | Base URL |
 |------|-------------|----------|
-| **A100** | High Performance, Balanced Cost | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
+| **RTX6000** | High Performance, Blackwell 96GB | `https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run` |
 
 ---
 
@@ -147,8 +147,8 @@ Returns a simple HTML status page indicating the service is online.
 import requests
 import time
 
-# A100 Tier
-BASE_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
+# RTX6000 Tier
+BASE_URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run"
 
 def generate_image(prompt):
     # 1. Submit

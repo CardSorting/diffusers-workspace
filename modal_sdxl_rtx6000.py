@@ -13,12 +13,12 @@ from common.logger import log
 # Configuration and Image Build
 image = engine.build_image()
 
-app = modal.App("sdxl-multi-model-a100")
+app = modal.App("sdxl-multi-model-rtx6000")
 
 # Storage
 model_volume = modal.Volume.from_name("sdxl-model-volume", create_if_missing=True)
 model_nfs = modal.NetworkFileSystem.from_name("sdxl-model-vol", create_if_missing=True)
-jobs = modal.Dict.from_name("a100-jobs", create_if_missing=True)
+jobs = modal.Dict.from_name("rtx6000-jobs", create_if_missing=True)
 
 @app.function(image=image, network_file_systems={"/mnt/nfs": model_nfs}, volumes={"/mnt/vol": model_volume}, timeout=1800)
 def migrate_model_file(filename: str):
@@ -39,7 +39,7 @@ def migrate_model_file(filename: str):
         if os.path.exists(lock): os.remove(lock)
 
 @app.cls(
-    gpu="A100",
+    gpu="RTX-PRO-6000",
     image=image,
     network_file_systems={"/mnt/nfs": model_nfs},
     volumes={"/mnt/vol": model_volume},
@@ -47,19 +47,19 @@ def migrate_model_file(filename: str):
     startup_timeout=1200,
     enable_memory_snapshot=True
 )
-class OmniInferenceA100:
+class OmniInferenceRTX6000:
     @modal.enter()
     def setup(self):
         import torch
-        # Ampere Optimizations: Enable TF32 and SDPA
+        # Ampere/Blackwell Optimizations: Enable TF32 and SDPA
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
         torch.backends.cudnn.benchmark = True
         torch.set_float32_matmul_precision("high")
         
-        # Phase 11: OmniEngine Initialization (STABLE OPTIMIZED)
-        log.info("[A100] Initializing OmniEngine (STABLE OPTIMIZED)...")
-        self.engine = engine.OmniEngine(model_volume, semaphore_limit=2, h100_optimizations=True)
+        # Phase 12: OmniEngine Initialization (STABLE OPTIMIZED)
+        log.info("[RTX6000] Initializing OmniEngine (STABLE OPTIMIZED)...")
+        self.engine = engine.OmniEngine(model_volume, semaphore_limit=2, rtx6000_optimizations=True)
         self.engine._load_model_pipeline(config.DEFAULT_MODEL, defer_gpu_move=True)
         
         engine.log_resource_usage("Container-Startup")
@@ -93,7 +93,7 @@ class OmniInferenceA100:
 
     @modal.asgi_app()
     def web(self):
-        web_app = FastAPI(title="Omni-Modal Multi-Model A100", description="Unified Image + Video Async API [PHASE-11-A100]")
+        web_app = FastAPI(title="Omni-Modal Multi-Model RTX6000", description="Unified Image + Video Async API [PHASE-12-RTX6000]")
         web_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
         @web_app.get("/ping")
@@ -101,7 +101,7 @@ class OmniInferenceA100:
 
         @web_app.get("/", response_class=HTMLResponse)
         async def status_page():
-            return f"<html><body><h1>SDXL A100 Service</h1><p>Status: Online</p></body></html>"
+            return f"<html><body><h1>SDXL RTX6000 Service</h1><p>Status: Online</p></body></html>"
 
         @web_app.post("/generate", status_code=202)
         async def generate_async(item: models.JobInput):

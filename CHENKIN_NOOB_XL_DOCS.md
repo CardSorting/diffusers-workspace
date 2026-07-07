@@ -16,7 +16,7 @@ This document provides stable usage instructions for the **`chenkin-noob-xl`** m
 
 | Tier | Base URL |
 | :--- | :--- |
-| **A100** | `https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run` |
+| **RTX6000** | `https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run` |
 
 ---
 
@@ -48,7 +48,7 @@ The system automatically applies these optimized defaults to ensure structural i
 ### Basic cURL (Async Submission)
 
 ```bash
-curl -X POST "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run/generate" \
+curl -X POST "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run/generate" \
      -H "Content-Type: application/json" \
      -d '{
        "prompt": "1girl, solo, cinematic lighting, masterpiece, best quality, anime style",

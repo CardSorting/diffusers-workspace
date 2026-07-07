@@ -10,7 +10,7 @@ files = [
     "common/engine.py",
     "common/models.py",
     "common/nova_utils.py",
-    "modal_sdxl_a100.py"
+    "modal_sdxl_rtx6000.py"
 ]
 
 for filename in files:

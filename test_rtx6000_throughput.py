@@ -4,9 +4,9 @@ import asyncio
 from common import models
 
 # Connect to the deployed application
-app_name = "sdxl-multi-model-h100"
+app_name = "sdxl-multi-model-rtx6000"
 try:
-    Model = modal.Cls.from_name(app_name, "OmniInferenceH100")
+    Model = modal.Cls.from_name(app_name, "OmniInferenceRTX6000")
 except Exception as e:
     print(f"Error looking up app '{app_name}'. Make sure you have deployed it first.")
     raise e
@@ -19,7 +19,7 @@ async def run_inference(i):
         img_bytes = await Model().process_job.remote.aio(
             job_id=f"test-{i}",
             input_data=models.JobInput(
-                prompt="A futuristic H100 GPU chip glowing with power, cyberpunk style, 8k resolution, highly detailed",
+                prompt="A futuristic RTX6000 GPU chip glowing with power, cyberpunk style, 8k resolution, highly detailed",
                 model="sdxl-lightning",
                 steps=8,
                 width=1024,
@@ -34,10 +34,10 @@ async def run_inference(i):
         return None
 
 async def main():
-    print("--- Starting H100 Concurrency Test (6 Simultaneous Requests) ---")
+    print("--- Starting RTX6000 Concurrency Test (6 Simultaneous Requests) ---")
     start_total = time.time()
     
-    # Launch 6 tasks to max out the Semaphore(6)
+    # Launch 6 tasks to max out the Semaphore(2) or queue
     tasks = [run_inference(i) for i in range(6)]
     results = await asyncio.gather(*tasks)
     

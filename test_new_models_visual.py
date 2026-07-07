@@ -2,7 +2,7 @@ import requests
 import time
 import os
 
-BASE_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
+BASE_URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run"
 
 MODELS = ["crystal-cuteness", "veretoon-v10"]
 PROMPTS = [

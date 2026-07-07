@@ -1,6 +1,6 @@
 import requests
 
-URL = "https://mariecoderinc--sdxl-multi-model-a10g-model-fastapi-app.modal.run/logs"
+URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run/logs"
 
 try:
     print(f"Fetching logs from {URL}...")

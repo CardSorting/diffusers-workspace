@@ -3,7 +3,7 @@ import time
 import sys
 import threading
 
-ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-a100-omniinferencea100-web.modal.run"
+ENDPOINT_URL = "https://mariecoderinc--sdxl-multi-model-rtx6000-omniinferencertx-dad1ae.modal.run"
 
 TEST_CASES = [
     # Phase 2: Refinements (Lighting, Comp, Conflict, Text)

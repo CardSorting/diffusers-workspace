@@ -75,7 +75,7 @@ def log_resource_usage(tag: str = ""):
 class OmniEngine:
     """The Ultimate Evolution (Phase 7): A modality-agnostic generation platform."""
     
-    def __init__(self, model_volume, semaphore_limit: int = 1, h100_optimizations: bool = False):
+    def __init__(self, model_volume, semaphore_limit: int = 1, h100_optimizations: bool = False, rtx6000_optimizations: bool = False):
         self.lock = threading.Semaphore(semaphore_limit) 
         self.current_model = None
         self.current_arch = None
@@ -84,7 +84,7 @@ class OmniEngine:
         self.loaded_models = OrderedDict() # Cache for models in CPU RAM (LRU)
         self.model_volume = model_volume
         self.taesd = None # Tiny VAE Cache
-        self.h100_optimizations = h100_optimizations # Persist optimization preference
+        self.h100_optimizations = h100_optimizations or rtx6000_optimizations # Persist optimization preference
 
     def _verify_integrity(self, path: str, model_name: str) -> bool:
         if not os.path.exists(path): return False
